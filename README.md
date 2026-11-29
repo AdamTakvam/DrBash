@@ -4,7 +4,7 @@
 [![ChatGPT](https://img.shields.io/badge/ChatGPT-4.1--Approved-blueviolet?style=flat)](https://github.com/AdamTakvam/DrBash)
 
 
-# Dr. Bash v0.7 (in development)
+# Dr. Bash v0.6
 Are you tired of the Python guys and those weird Java guys making fun of you because you're not a "real programmer"?
 Well, I am a "real programmer" who needed to do some non-trivial shell scripting one day and was appalled by so many things about the way Bash works. So I created Dr. Bash to enforce many best practices and to give your scripts not only a pile of powerful functions but also a proper structure so that it feels much more like a real programming language. 
 Unfortunately, it's still Bash. I can't make Bash fundamentally work differently, but I pushed it to its limits.
@@ -21,7 +21,7 @@ These scripts are only intended to work correctly on Debian (and derivatives the
 Dr Bash Release             Validated Bash Version(s)
 ---------------             -------------------------
 0.5                         5.2
-0.7                         5.3
+0.6                         5.2
 
 If you find a bug and you're running something else (e.g. RedHat, Suse, etc), you must verify it on this setup before logging it. Otherwise, it will fall under "ports" which is not really a thing unless you want to make it a thing. 
 

@@ -2,7 +2,7 @@
 
 Help() {
   tabs 4
-  echo "Dr. Bash v0.7 installation utility"
+  echo "Dr. Bash v0.6 installation utility"
   echo
   echo "Usage: ./install [edition]"
   echo
