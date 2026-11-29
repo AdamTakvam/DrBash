@@ -56,16 +56,17 @@ InstallCorrupted() {
 }
 
 ShowSalutation() {
+  # The scripts run as child processes, so the variables must be exported.
   declare -a setvars
-  setvars+=("DRB_LIB=\"$DRB_LIB\"")
-  setvars+=("DRB_SRC=\"$DRB_SRC\"")
-  setvars+=("DRB_ENV=\"$DRB_ENV\"")
-  setvars+=("DRB_BIN=\"$DRB_BIN\"")
-  setvars+=("DRB_DATA=\"$DRB_DATA\"")
-  setvars+=("DRB_EDITION=\"$edition\"")
+  setvars+=("export DRB_LIB=\"$DRB_LIB\"")
+  setvars+=("export DRB_SRC=\"$DRB_SRC\"")
+  setvars+=("export DRB_ENV=\"$DRB_ENV\"")
+  setvars+=("export DRB_BIN=\"$DRB_BIN\"")
+  setvars+=("export DRB_DATA=\"$DRB_DATA\"")
+  setvars+=("export DRB_EDITION=\"$edition\"")
   if FullInstall; then
-    setvars+=("DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
-    setvars+=("DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
+    setvars+=("export DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
+    setvars+=("export DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
   fi
 
   printf "%b\n" "We're done here, but you're not quite done yet."
@@ -74,16 +75,24 @@ ShowSalutation() {
     printf "%b\n" "See the README.md file for all of the details about the configuration settings you can monkey with using drbashctl."
   fi
   echo
-  printf "%b\n" "Additionally, you're going to want to add the following lines anywhere you want in your ~/.bashrc file:"
-  printf "\t%b\n" "${setvars[@]}"
+  printf "%b\n" "Additionally, you're going to want to add these lines, exactly as shown, anywhere you want in your ~/.bashrc file:"
+  printf "\t%s\n" "${setvars[@]}"
   echo
   printf "%b\n" "Lastly, run \"source ~/.bashrc\" (without quotes) to reinitialize your environment and complete the installation process."
   echo
   printf "%b\n" "We don't edit people's startup files automatically because a lot of folks are picky about how their shit is set up."
   echo
-  read -n1 -p "But would you like us to just cram those lines in just any old place as long as it works (y/N)? " choice; echo
+  read -n1 -p "But would you like us to just cram those lines onto the end of your ~/.bashrc, no questions asked (y/N)? " choice; echo
   if [[ "${choice,,}" == 'y' ]]; then
-    printf "%b\n" "${setvars[@]}" >> ~/.bashrc
+    # A line that is already in the file (from an earlier installation) is not added again.
+    declare -a newvars=()
+    local line
+    for line in "${setvars[@]}"; do
+      grep -qxF -- "$line" ~/.bashrc 2>/dev/null || newvars+=("$line")
+    done
+    if [[ ${#newvars[@]} -gt 0 ]]; then
+      { echo; echo "# Dr. Bash (added by the installer)"; printf "%s\n" "${newvars[@]}"; } >> ~/.bashrc
+    fi
     printf "%b\n" "We told you it wouldn't hurt! You let us stuff those lines right up your boot file like pro! We're proud of you!"
     printf "%b\n" "However, there is still one last thing we cannot do, and that is to reload that file into your environment."
     printf "%b\n" "So you either need to run: source ~/.bashrc or log out and log back in. Then you can play with all of our dangly bits!"
