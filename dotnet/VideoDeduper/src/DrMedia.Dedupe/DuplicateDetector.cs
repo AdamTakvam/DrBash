@@ -77,32 +77,40 @@ namespace DrMedia.Dedupe
         // A fingerprint with fewer items than this (approximately 2.5 seconds) is too short to compare.
         private const int MinimumFingerprintItems = 20;
 
-        // A reference sample with less variety than this is mostly silence (see AudioFingerprint.Variety).
+        // A reference sample with less variety than this is silence or a steady sound such as
+        // noise or hum (see AudioFingerprint.Variety). Its fingerprint cannot be compared.
         private const double MinimumFingerprintVariety = 0.5;
+
+        // Audio with a peak level at or below this is silent. Encoded digital silence is usually
+        // exactly zero, and even quiet room tone is louder than this.
+        private const double MaximumSilencePeakDecibels = -60;
 
         private readonly DedupeSettings _settings;
         private readonly IMediaProber _prober;
         private readonly IFrameExtractor _frameExtractor;
         private readonly IAudioFingerprinter _fingerprinter;
+        private readonly IAudioLevelMeter _levelMeter;
 
         /// <summary>Creates a detector that uses ffprobe and ffmpeg.</summary>
         public DuplicateDetector(DedupeSettings settings)
             : this(settings,
                 new FfprobeMediaProber(settings?.Tools ?? throw new ArgumentNullException(nameof(settings))),
                 new FfmpegFrameExtractor(settings.Tools),
-                new ChromaprintFingerprinter(settings.Tools))
+                new ChromaprintFingerprinter(settings.Tools),
+                new FfmpegAudioLevelMeter(settings.Tools))
         {
         }
 
         /// <summary>Creates a detector with the given media services.</summary>
         public DuplicateDetector(DedupeSettings settings, IMediaProber prober, IFrameExtractor frameExtractor,
-            IAudioFingerprinter fingerprinter)
+            IAudioFingerprinter fingerprinter, IAudioLevelMeter levelMeter)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _settings.Validate();
             _prober = prober ?? throw new ArgumentNullException(nameof(prober));
             _frameExtractor = frameExtractor ?? throw new ArgumentNullException(nameof(frameExtractor));
             _fingerprinter = fingerprinter ?? throw new ArgumentNullException(nameof(fingerprinter));
+            _levelMeter = levelMeter ?? throw new ArgumentNullException(nameof(levelMeter));
         }
 
         /// <inheritdoc />
@@ -346,8 +354,18 @@ namespace DrMedia.Dedupe
 
             if (reference.Variety < MinimumFingerprintVariety)
             {
-                return new CheckResult(CheckNames.Audio, CheckOutcome.NoMatch,
-                    detail: "the audio sample of file 1 is silent or too uniform to compare");
+                // The fingerprint cannot tell silence from a steady sound, but the level can.
+                // Silence in both files is a match. Any other steady sound cannot be compared.
+                bool silentA = _levelMeter.MeasurePeakDecibels(a.Path, a.Audio.Index, middleA, AudioSampleSeconds)
+                    <= MaximumSilencePeakDecibels;
+                bool silentB = silentA
+                    && _levelMeter.MeasurePeakDecibels(b.Path, b.Audio.Index, middleB, AudioSampleSeconds)
+                    <= MaximumSilencePeakDecibels;
+                if (silentA && silentB)
+                    return new CheckResult(CheckNames.Audio, CheckOutcome.Match, detail: "both audio samples are silent");
+                return new CheckResult(CheckNames.Audio, CheckOutcome.NoMatch, detail: silentA
+                    ? "the audio sample of file 1 is silent, but file 2 is not"
+                    : "the audio sample of file 1 is too uniform to compare");
             }
 
             FingerprintMatch? match = FingerprintMatcher.FindBestMatch(reference, candidate);

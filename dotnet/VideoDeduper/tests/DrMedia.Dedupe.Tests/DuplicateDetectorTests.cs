@@ -18,6 +18,7 @@ namespace DrMedia.Dedupe.Tests
         private readonly FakeProber _prober = new FakeProber();
         private readonly FakeExtractor _extractor = new FakeExtractor();
         private readonly FakeFingerprinter _fingerprinter = new FakeFingerprinter();
+        private readonly FakeLevelMeter _levelMeter = new FakeLevelMeter();
         private readonly DedupeSettings _settings = new DedupeSettings();
 
         public DuplicateDetectorTests()
@@ -37,7 +38,7 @@ namespace DrMedia.Dedupe.Tests
         public void Dispose() => Directory.Delete(_directory, recursive: true);
 
         private DedupeReport Compare() =>
-            new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter).Compare(_file1, _file2);
+            new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter, _levelMeter).Compare(_file1, _file2);
 
         private static MediaInfo Media(string path, double duration = 600, long size = 1000000, string codec = "h264",
             int width = 1280, int height = 720, string frameRate = "30/1", long? bitRate = 2000000, bool audio = true)
@@ -270,22 +271,52 @@ namespace DrMedia.Dedupe.Tests
         }
 
         [Fact]
-        public void SilentAudio_IsNotAMatch()
+        public void SilenceInBothFiles_IsAMatch()
         {
+            _fingerprinter.Items[_file1] = new uint[80];
+            _fingerprinter.Items[_file2] = new uint[80];
+            _levelMeter.Peaks[_file1] = double.NegativeInfinity;
+            _levelMeter.Peaks[_file2] = -75;
+
+            DedupeReport report = Compare();
+
+            Assert.True(report.IsDuplicate, report.ToString());
+            Assert.Equal("Audio: Match [both audio samples are silent]", report[CheckNames.Audio]!.ToString());
+        }
+
+        [Fact]
+        public void SilenceInOnlyFile1_IsNotAMatch()
+        {
+            _fingerprinter.Items[_file1] = new uint[80];
+            _fingerprinter.Items[_file2] = new uint[80];
+            _levelMeter.Peaks[_file1] = double.NegativeInfinity;
+            _levelMeter.Peaks[_file2] = -30;
+
+            CheckResult result = Compare()[CheckNames.Audio]!;
+
+            Assert.Equal(CheckOutcome.NoMatch, result.Outcome);
+            Assert.Contains("file 2 is not", result.Detail);
+        }
+
+        [Fact]
+        public void SteadySoundInBothFiles_IsNotAMatch()
+        {
+            // For example, the same hum or noise. Its fingerprint cannot be compared.
             _fingerprinter.Items[_file1] = new uint[80];
             _fingerprinter.Items[_file2] = new uint[80];
 
             CheckResult result = Compare()[CheckNames.Audio]!;
 
             Assert.Equal(CheckOutcome.NoMatch, result.Outcome);
-            Assert.Contains("silent", result.Detail);
+            Assert.Contains("too uniform", result.Detail);
+            Assert.Equal(new[] { _file1 }, _levelMeter.Requests);
         }
 
         [Fact]
         public void SameFile_Throws()
         {
             Assert.Throws<ArgumentException>(() =>
-                new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter).Compare(_file1, _file1));
+                new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter, _levelMeter).Compare(_file1, _file1));
         }
 
         [Fact]
@@ -295,14 +326,14 @@ namespace DrMedia.Dedupe.Tests
             File.CreateSymbolicLink(link, _file1);
 
             Assert.Throws<ArgumentException>(() =>
-                new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter).Compare(_file1, link));
+                new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter, _levelMeter).Compare(_file1, link));
         }
 
         [Fact]
         public void MissingFile_Throws()
         {
             Assert.Throws<FileNotFoundException>(() =>
-                new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter).Compare(_file1, "/nonexistent/x.mp4"));
+                new DuplicateDetector(_settings, _prober, _extractor, _fingerprinter, _levelMeter).Compare(_file1, "/nonexistent/x.mp4"));
         }
 
         private sealed class FakeProber : IMediaProber
@@ -344,6 +375,19 @@ namespace DrMedia.Dedupe.Tests
                 var pixels = new byte[width * height];
                 new Random(seed).NextBytes(pixels);
                 return new GrayImage(width, height, pixels);
+            }
+        }
+
+        private sealed class FakeLevelMeter : IAudioLevelMeter
+        {
+            // The level of each file. A file that is not in the list is loud.
+            public Dictionary<string, double> Peaks { get; } = new Dictionary<string, double>();
+            public List<string> Requests { get; } = new List<string>();
+
+            public double MeasurePeakDecibels(string path, int streamIndex, double startSeconds, double lengthSeconds)
+            {
+                Requests.Add(path);
+                return Peaks.TryGetValue(path, out double peak) ? peak : -10;
             }
         }
 

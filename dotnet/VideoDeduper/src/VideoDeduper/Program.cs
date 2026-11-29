@@ -59,7 +59,7 @@ namespace VideoDeduper
             if (files.Count != 2)
                 return UsageError("Give exactly two files.");
 
-            var journal = new SystemdJournal(AppName);
+            IJournal journal = Journal.Open(AppName);
             DedupeReport report;
             try
             {
@@ -111,7 +111,7 @@ namespace VideoDeduper
 
         private static void PrintHelp()
         {
-            Console.WriteLine($@"Decides if two video files are duplicates, and writes the results to the system journal.
+            Console.WriteLine($@"Decides if two video files are duplicates, and writes the results to the system log.
 
 Usage: {AppName} [OPTIONS] FILE1 FILE2
 
@@ -133,7 +133,11 @@ Exit status:
   2  Usage or settings error.
   3  A file cannot be read.
 
-See the results later with: journalctl -t {AppName}");
+Log:
+  If the {Journal.LogPathVariable} environment variable is set, the results go to that file (or to
+  {Journal.DefaultLogFileName} in that directory). If not, they go to the system log: the systemd journal on
+  Linux (see them with: journalctl -t {AppName}), or the Application event log on Windows. On other
+  systems, or if the system log does not accept them, they go to {Journal.DefaultLogFileName} in the home directory.");
         }
     }
 }

@@ -61,6 +61,15 @@ namespace DrMedia.Video.Tests
         }
 
         [Fact]
+        public void PeakLevel_OfSilenceAndMusic()
+        {
+            var meter = new FfmpegAudioLevelMeter(_tools);
+
+            Assert.Equal(double.NegativeInfinity, meter.MeasurePeakDecibels(_clips.Silent, 1, 60, 10));
+            Assert.InRange(meter.MeasurePeakDecibels(_clips.Original, 1, 60, 10), -20, 0);
+        }
+
+        [Fact]
         public void Probe_MissingFile_Throws()
         {
             Assert.Throws<System.IO.FileNotFoundException>(() => new FfprobeMediaProber(_tools).Probe("/nonexistent/clip.mp4"));

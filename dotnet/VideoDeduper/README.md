@@ -1,7 +1,7 @@
 # VideoDeduper
 
 VideoDeduper decides if two video files are duplicates. It writes the result of each check to the
-system journal and to standard output.
+system log and to standard output.
 
 ```
 $ VideoDeduper movie1.mp4 movie2.mp4
@@ -31,8 +31,22 @@ dotnet test
 
 Exit status: 0 = duplicate, 1 = not a duplicate, 2 = usage or settings error, 3 = a file cannot be read.
 
-See earlier results with `journalctl -t VideoDeduper`. Each entry also has structured fields, for
-example `journalctl -t VideoDeduper DEDUPE_DECISION=duplicate`.
+The results go to the first log that is available:
+
+1. If the `DRMEDIA_LOG` environment variable is set, the file in that location. If it is a
+   directory, the file is `DRMEDIA.log` in it.
+2. The system log:
+   - Linux: the systemd journal. See earlier results with `journalctl -t VideoDeduper`. Each
+     entry also has structured fields, for example
+     `journalctl -t VideoDeduper DEDUPE_DECISION=duplicate`.
+   - Windows: the Application event log, with the source `VideoDeduper`. The source is not
+     registered, so Event Viewer shows a note that the description is not found, before the
+     text of the entry.
+3. `DRMEDIA.log` in the home directory, on other systems, or if the system log does not accept
+   the entry.
+
+In a log file, each entry starts with a line that has the time, and the report and the fields
+follow, indented by two spaces.
 
 ## How the checks work
 
@@ -65,7 +79,11 @@ where file 2 matched best ("at -0.03 s"). The score is the lower of the start an
 the middle of file 1, and of a slightly longer part from the middle of file 2. Chromaprint mixes the
 audio to mono and resamples it to 11025 Hz, so volume, normalization, sample rate, and lossy
 compression have only a small effect. The matcher tries each alignment and counts the different bits.
-The score is 0 for unrelated audio and 100 for identical audio. Silence is never a match.
+The score is 0 for unrelated audio and 100 for identical audio.
+
+The fingerprint of silence, noise, or hum is too uniform to compare. In that case ffmpeg measures
+the peak level of both samples. If both are silent (−60 dBFS or less), the audio is a match.
+Any other uniform sound is not a match.
 
 Settings are in `appsettings.json` next to the program (or give a different file with `--config`).
 The file contains comments that explain each value.
@@ -76,7 +94,7 @@ The file contains comments that explain each value.
 |---|---|
 | `VideoDeduper` | The command-line interface only. |
 | `DrMedia.Dedupe` | The checks, the settings, the decision, and the report. |
-| `DrMedia.Video` | ffprobe metadata, frame extraction, SSIM, and Chromaprint fingerprints. |
-| `DrMedia.Log` | Writes entries to the systemd journal through its native socket. |
+| `DrMedia.Video` | ffprobe metadata, frame extraction, SSIM, Chromaprint fingerprints, and audio levels. |
+| `DrMedia.Log` | Writes entries to the systemd journal, the Windows event log, or a file. |
 
 The libraries target `net10.0`, but the language version is limited to C# 8.0.

@@ -45,6 +45,18 @@ namespace DrMedia.Dedupe.Tests
         }
 
         [Fact]
+        public void TwoSilentCopies_AreDuplicates()
+        {
+            string copy = System.IO.Path.Combine(_clips.Directory, "silent-copy.mp4");
+            System.IO.File.Copy(_clips.Silent, copy, overwrite: true);
+
+            DedupeReport report = _detector.Compare(_clips.Silent, copy);
+
+            Assert.True(report.IsDuplicate, report.ToString());
+            Assert.Equal(CheckOutcome.Match, report[CheckNames.Audio]!.Outcome);
+        }
+
+        [Fact]
         public void SilentCopy_IsNotDuplicate()
         {
             DedupeReport report = _detector.Compare(_clips.Silent, _clips.Original);
