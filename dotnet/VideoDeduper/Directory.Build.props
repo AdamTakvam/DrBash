@@ -1,0 +1,15 @@
+<Project>
+  <!-- Settings for every project in this solution. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The newest BCL APIs are permitted, but language features stop at C# 8.0. -->
+    <LangVersion>8.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <Authors>Severin Aequus</Authors>
+    <Product>DrMedia</Product>
+  </PropertyGroup>
+</Project>
