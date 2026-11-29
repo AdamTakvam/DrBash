@@ -29,6 +29,9 @@ src/VideoDeduper/bin/Release/net10.0/VideoDeduper --help
 dotnet test
 ```
 
+The `media-dedupe` link in this directory points to the Release build of the program. It works
+after `dotnet build -c Release`. Link it into a directory on PATH to use it as `media-dedupe`.
+
 Exit status: 0 = duplicate, 1 = not a duplicate, 2 = usage or settings error, 3 = a file cannot be read.
 
 The results go to the first log that is available:
