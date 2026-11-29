@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: dotnet/VideoDeduper
+        working-directory: media.net/VideoDeduper
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
