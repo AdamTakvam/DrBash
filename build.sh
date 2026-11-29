@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Replaces the .NET source in a build directory with the compiled programs.
+# $1 = the build directory (for example ../build/full)
+PublishDotnet() {
+  local build_dir="$1"
+  local out="$build_dir/media.net/VideoDeduper"
+
+  # The .NET SDK is necessary to build. dotnet.env.sh finds an SDK in ~/.dotnet.
+  if ! command -v dotnet >/dev/null; then
+    source dotnet/dotnet.env.sh
+  fi
+
+  rm -rf "$build_dir/media.net"
+  dotnet publish media.net/VideoDeduper/src/VideoDeduper/VideoDeduper.csproj --configuration Release \
+    --runtime linux-x64 --self-contained false --output "$out" --verbosity quiet
+
+  # mkbinlink names the link after the file, so the program file gets the command name.
+  # The program finds VideoDeduper.dll by the name that is inside the program file.
+  mv "$out/VideoDeduper" "$out/media-dedupe"
+  rm -f "$out"/*.pdb "$out"/*.xml
+}
+
 
 BuildTarget() {
   case "$1" in
@@ -11,6 +32,7 @@ BuildTarget() {
       rm -rf ../build/full
       mkdir -p ../build/full
       cp -r * ../build/full
+      PublishDotnet ../build/full
       chmod +x ../build/full/install.sh
       (cd ../build && tar czf DrBash-full.tar.gz full/)
       rm -rf ../build/full
@@ -20,7 +42,7 @@ BuildTarget() {
       rm -rf ../build/lite
       mkdir -p ../build/lite
       cp -r * ../build/lite
-      rm -rf ../build/lite/media.shd
+      rm -rf ../build/lite/media.shd ../build/lite/media.net
       chmod +x ../build/lite/install.sh
       (cd ../build && tar czf DrBash-lite.tar.gz lite/)
       rm -rf ../build/lite

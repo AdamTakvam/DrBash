@@ -18,10 +18,22 @@ Audio: No Match(17) [file 2 is shifted +0.12 s]
 Decision: Not a duplicate
 ```
 
-## Build and run
+## Install
 
-Requirements: the .NET 10 SDK (source `dotnet/dotnet.env.sh`), and `ffmpeg` and `ffprobe` on PATH.
-The Debian `ffmpeg` package includes Chromaprint.
+VideoDeduper is part of the media module of Dr. Bash. The full edition installs it as the
+`media-dedupe` command:
+
+- `build.sh full` compiles VideoDeduper (the .NET 10 SDK is necessary), and puts only the compiled
+  program in the package.
+- `install.sh full` installs the .NET 10 runtime and ffmpeg if they are missing. It installs from the
+  distribution's packages, or else from the Microsoft package repository. It then copies the
+  program to `$DRB_SRC/media.net/VideoDeduper` and links it as `media-dedupe` with `mkbinlink`.
+  A new installation keeps your `appsettings.json`, and puts the new default settings in
+  `appsettings.json.default`.
+
+## Build and test
+
+Requirements: the .NET 10 SDK (source `dotnet/dotnet.env.sh`), and `ffmpeg`.
 
 ```
 dotnet build -c Release
@@ -30,7 +42,7 @@ dotnet test
 ```
 
 The `media-dedupe` link in this directory points to the Release build of the program. It works
-after `dotnet build -c Release`. Link it into a directory on PATH to use it as `media-dedupe`.
+after `dotnet build -c Release`.
 
 Exit status: 0 = duplicate, 1 = not a duplicate, 2 = usage or settings error, 3 = a file cannot be read.
 

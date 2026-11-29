@@ -40,6 +40,8 @@ DoInstallCommon() {
   DRB_ENV="/usr/local/env/"
   DRB_BIN="/usr/local/bin"
   DRB_DATA="$HOME/.DrBash"
+  # mkbinlink reads these. Without the export, it looks for scripts in /usr/local, not /usr/local/src.
+  export DRB_LIB DRB_SRC DRB_ENV DRB_BIN DRB_DATA
 
   for dir in "$DRB_LIB" "$DRB_SRC" "$DRB_ENV" "$DRB_BIN" "$DRB_DATA"; do 
     sudo mkdir -p "$dir"
@@ -146,6 +148,86 @@ InstallMediaConfig() {
     "()" > "$data/media-fixtags-autotags.shdata"
 }
 
+# True if the .NET 10 runtime is where a .NET program looks for it.
+HasDotnetRuntime() {
+  local root
+  for root in "${DOTNET_ROOT:-}" "$(cat /etc/dotnet/install_location 2>/dev/null)" /usr/lib/dotnet /usr/share/dotnet; do
+    [[ -n "$root" ]] || continue
+    compgen -G "${root%/}/shared/Microsoft.NETCore.App/10.*" >/dev/null && return 0
+  done
+  return 1
+}
+
+# The media module includes VideoDeduper (media-dedupe), which needs the .NET 10 runtime and ffmpeg.
+# The runtime comes from the distribution's packages if they have it, or else from the Microsoft package repository.
+InstallMediaRequirements() {
+  if ! command -v apt-get >/dev/null; then
+    HasDotnetRuntime && command -v ffmpeg >/dev/null && return 0
+    printf "%b\n" "Error: The media module needs the .NET 10 runtime and ffmpeg, and we can only install them with apt."
+    printf "%b\n" "Install them yourself, then run this installer again."
+    return 1
+  fi
+
+  local -a packages=()
+  command -v ffmpeg >/dev/null || packages+=(ffmpeg)
+  HasDotnetRuntime || packages+=(dotnet-runtime-10.0)
+  [[ ${#packages[@]} -eq 0 ]] && return 0
+
+  printf "%b\n" "Installing ${packages[*]}..."
+  sudo apt-get update -qq
+
+  if [[ " ${packages[*]} " == *" dotnet-runtime-10.0 "* ]] && ! apt-cache show dotnet-runtime-10.0 >/dev/null 2>&1; then
+    # The Microsoft repository has a configuration package for each distribution and version.
+    local id version_id deb
+    id="$(. /etc/os-release && echo "$ID")"
+    version_id="$(. /etc/os-release && echo "$VERSION_ID")"
+    printf "%b\n" "Adding the Microsoft package repository for $id $version_id..."
+    command -v curl >/dev/null || sudo apt-get install -y -qq curl ca-certificates
+    deb="$(mktemp --suffix=.deb)"
+    if ! curl -fsSL -o "$deb" "https://packages.microsoft.com/config/$id/$version_id/packages-microsoft-prod.deb"; then
+      rm -f "$deb"
+      printf "%b\n" "Error: Microsoft has no package repository for $id $version_id. Install the .NET 10 runtime yourself, then run this installer again."
+      return 1
+    fi
+    sudo dpkg -i "$deb"
+    rm -f "$deb"
+    sudo apt-get update -qq
+  fi
+
+  sudo apt-get install -y "${packages[@]}" || return 1
+  if ! HasDotnetRuntime; then
+    printf "%b\n" "Error: The .NET 10 runtime is still not found after the installation."
+    return 1
+  fi
+}
+
+# Copies the compiled VideoDeduper and links it as media-dedupe. Run from the build directory.
+# A new installation keeps the user's appsettings.json, and puts the new defaults in appsettings.json.default.
+InstallVideoDeduper() {
+  local dir="${DRB_SRC%/}/media.net/VideoDeduper"
+  local saved_settings=""
+
+  if [[ -f "$dir/appsettings.json" ]]; then
+    saved_settings="$(mktemp)"
+    sudo cp "$dir/appsettings.json" "$saved_settings" || return 1
+  fi
+
+  sudo rm -rf "$dir"
+  sudo mkdir -p "$dir"
+  sudo cp -r media.net/VideoDeduper/. "$dir/"
+
+  if [[ -n "$saved_settings" ]]; then
+    sudo mv "$dir/appsettings.json" "$dir/appsettings.json.default"
+    # mktemp made the saved copy readable only by its owner. All users must be able to read the settings.
+    sudo install -m 644 "$saved_settings" "$dir/appsettings.json"
+    rm -f "$saved_settings"
+    printf "%b\n" "Kept your VideoDeduper settings. The new defaults are in $dir/appsettings.json.default."
+  fi
+
+  # -q replaces an earlier link without a prompt.
+  "$DRB_SRC/mkbinlink" -q "$dir/media-dedupe"
+}
+
 InstallManpages() {
   local MAN_REPO="/usr/local/share/man/man1"
   sudo mkdir -p "$MAN_REPO"
@@ -156,7 +238,7 @@ InstallManpages() {
 VerifyInstallerIntegrity() {
   case "${edition,,}" in     # edition is "Full" or "Lite"
     full) 
-      [[ -d full ]] || InstallCorrupted ;;
+      [[ -d full && -x full/media.net/VideoDeduper/media-dedupe ]] || InstallCorrupted ;;
     lite) 
       [[ -d lite ]] || InstallCorrupted ;;
     *)
@@ -191,6 +273,11 @@ DoInstall() {
     fi
   fi
 
+  # Before any change, so that a failure leaves the system as it was.
+  if FullInstall; then
+    InstallMediaRequirements || exit 1
+  fi
+
   DoInstallCommon
   InstallGlobalConfig
   FullInstall && InstallMediaConfig
@@ -208,6 +295,7 @@ DoInstall() {
   fi
 
   "$DRB_SRC/mkbinlink"
+  FullInstall && InstallVideoDeduper
 
   InstallManpages
 
