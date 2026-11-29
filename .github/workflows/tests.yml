@@ -33,3 +33,25 @@ jobs:
       # The suite sets its own DRB_* paths. media-fixtags installs exiftool itself (Require).
       - name: Run media script tests
         run: bash media.lib/test.media.sh
+
+  test-dotnet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dotnet/VideoDeduper
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # The integration tests run ffmpeg and ffprobe on clips that they generate.
+      # The Ubuntu ffmpeg package includes Chromaprint, x264, and LAME.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Run VideoDeduper tests
+        run: dotnet test VideoDeduper.sln
