@@ -20,7 +20,6 @@ These scripts are only intended to work correctly on Debian (and derivatives the
 
 Dr Bash Release             Validated Bash Version(s)
 ---------------             -------------------------
-0.5                         5.2
 0.6                         5.2
 
 If you find a bug and you're running something else (e.g. RedHat, Suse, etc), you must verify it on this setup before logging it. Otherwise, it will fall under "ports" which is not really a thing unless you want to make it a thing. 
@@ -40,7 +39,7 @@ Basically, I'm just one guy and it's really late in the game to be writing a bet
 
 ### For contributors to this project:
 * Clone this repo then run the ./mkbinlink script to create symlinks in `/usr/local/bin` to the executable scripts in this repo.
-* Ensure that `~/bin/` is in your path and Bob's your uncle. (I'm not really that old; I just think it's funny)
+* Create `~/bin` as a symlink to `/usr/local/bin` (`ln -s /usr/local/bin ~/bin`), ensure that `~/bin/` is in your path, and Bob's your uncle. (I'm not really that old; I just think it's funny)
 * Refer to the Scripts section below for a summary of what the most significant scripts do.
 * Check for README.md files in the subdirectories for a technical description of every single script
   * If no README files exist in the subdirectories, that's because the planned tool to generate them has not been built yet
@@ -121,7 +120,7 @@ A collection of commands to help automate the provisioning and use of Grav CMS. 
 A suite of utilities for managing a large library of media files. What constitutes a "large" library? My test library stands at over 6,000 titles, so at least that many!
 Status:
 * Ingest: Complete / Stable
-* Deduping: Experimental
+* Deduping: Experimental (now handled by VideoDeduper, a C# tool installed as `media-dedupe` with the full edition. See `media.net/VideoDeduper/README.md`.)
 * Indexing: In Development
 * Search: Primitive / Stable
 
