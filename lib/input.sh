@@ -171,7 +171,7 @@ EditFilename() {
       -r)
         _rename=1 ;;
       -e)
-        _extEdit=1 ;;
+        _extension=1 ;;
       *)
         _filename="$p" ;;
     esac  
@@ -183,7 +183,7 @@ EditFilename() {
   local oldname="" ext="" newname=""
   
   # Perform the edit (with or without the extension hidden)
-  if [[ $extEdit == 1 ]]; then
+  if [[ $_extension == 1 ]]; then
     oldname="$(basename "$_filename")"
     EditorLine newname "New Filename> " "$oldname"
   else
@@ -206,7 +206,7 @@ EditFilename() {
   if [[ "$_rename" == '1' ]]; then
     LogErrorCovert "Renaming file on disk...\n"
     printf "%s\n" "$newname"
-    Run mv -i "$filename" "$newname"
+    Run mv -i "$_filename" "$newname"
   else
     printf "%s\n" "$newname"
     return 0

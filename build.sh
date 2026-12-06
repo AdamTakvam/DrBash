@@ -32,6 +32,7 @@ BuildTarget() {
       rm -rf ../build/full
       mkdir -p ../build/full
       cp -r * ../build/full
+      rm -f ../build/full/CLAUDE.md      # Notes for Claude, not part of the release
       PublishDotnet ../build/full
       chmod +x ../build/full/install.sh
       (cd ../build && tar czf DrBash-full.tar.gz full/)
@@ -42,6 +43,7 @@ BuildTarget() {
       rm -rf ../build/lite
       mkdir -p ../build/lite
       cp -r * ../build/lite
+      rm -f ../build/lite/CLAUDE.md
       rm -rf ../build/lite/media.shd ../build/lite/media.net
       chmod +x ../build/lite/install.sh
       (cd ../build && tar czf DrBash-lite.tar.gz lite/)

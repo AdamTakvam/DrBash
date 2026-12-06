@@ -21,10 +21,12 @@ Moved from a Windows machine to Debian to do this work, because the scripts and 
 - Tests: write many. xUnit, as VideoDeduper does. Add them to CI (`.github/workflows/tests.yml`, `test-dotnet` job).
 - C# rules: `media.net/VideoDeduper/Directory.Build.props`: net10.0, C# 8.0 only, nullable enabled, warnings are errors, XML doc comments.
 
-### Line editor (open question)
+### Line editor
 Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), and pre-filled text (rename with `e`).
-.NET `Console.ReadLine` has none of this. A NuGet package is acceptable. Compare the packages on Debian
-(history, pre-filled text, vi mode, maintenance) before writing an editor from scratch.
+.NET `Console.ReadLine` has none of this. Decision: use an existing NuGet package; do not write an editor.
+- Required: up/down command history, and pre-filled text that the user can edit.
+- Not required: vi mode and other readline features.
+- If more than one package meets the requirements, choose the one that also supports Qt. The owner hinted that Qt is coming.
 
 ### findvideo.sh bugs
 - Fixed on 2026-12-06 (help and option names only):
@@ -34,10 +36,11 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - Not fixed, by decision:
   2. `n` (normalize) calls `GetVirtualOutput`, which does not exist, and does not run media-fixtags. It is not implemented yet. Port it as not implemented and come back later.
   4. The search regex can match directory names, not only file names (`.*` can match `/`). Keep this behavior.
-- To check again on Debian (the owner says that these work):
-  3. `e` rename: `EditFilename` runs `mv -i "$filename" ...`. `$filename` is not set in `EditFilename`, but it is the loop
-     variable of the caller (`DoCommand`). Bash dynamic scope makes it work. The port must pass the file name explicitly.
-     `-e` (edit the extension) sets `_extEdit` but reads `extEdit`, so `-e` has no effect. findvideo does not use `-e`.
+- Fixed on 2026-12-06 in `lib/input.sh` `EditFilename` (not tested):
+  3. `mv` used `$filename`, which was the caller's variable, not its own. It worked only because of Bash dynamic scope; it now uses `$_filename`.
+     `-e` (edit the extension) set `_extEdit` but read `extEdit`, so it had no effect; it now uses `_extension`. findvideo does not use `-e`.
+     Also fixed: `media.shd/media-merge.sh` passed the text "file1" to `EditFilename -r` instead of `"$file1"`.
+- To check again on Debian (the owner says that this works and has never seen this result):
   5. Drive mappings. In Git Bash on Windows, `GetWinPath` (media.lib/playlist.sh) gave:
      `/share/videos/=Z` → `Z:sub\a.mp4`; `=https://myserver/videos/` → `https:\\myserver\videos\:sub\a.mp4`;
      UNC → the backslashes were removed. Possibly the mapping must be entered in a different form than in this test. Run it again on Debian

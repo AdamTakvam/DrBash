@@ -122,7 +122,7 @@ DoMerge() {
                 Log "So, you have chosen the number 'both'..."
                 Log "To do that, you must choose a new name for the incoming media file."
                 Log "Note: Don't be stupid and change it to something that already exists in the destination. We can only hold your hand so much. If you want things to blow up, we'll happily let it.\n"
-                if ! EditFilename -r "file1"; then    # Defined in editfilename.sh
+                if ! EditFilename -r "$file1"; then    # Defined in editfilename.sh
                   LogError "So you managed to screw up renaming a file, huh?"
                   LogError "This is not one of your proudest moments in life, is it?"
                   LogError "Don't worry, we're here for you."
