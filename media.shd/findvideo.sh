@@ -1,9 +1,9 @@
 #!/bin/bash
 
 source "${DRB_LIB}/drbash.sh"
+source "$DRB_MEDIA_LIB/media-config.sh"    # First: media-props.sh reads the config when it loads
 source "$DRB_MEDIA_LIB/playlist.sh"
 source "$DRB_MEDIA_LIB/media-props.sh"
-source "$DRB_MEDIA_LIB/media-config.sh"
 
 set -f        # Disables globbing
 
@@ -886,6 +886,12 @@ ParseCLI() {
 
   # Put the trailing slash right back on so that find's bitch ass will work correctly
   [ "${MEDIA_ROOT: -1}" == '/' ] || MEDIA_ROOT+=/
+
+  # Never search (or reset the permissions of) the whole file system
+  if [[ "$(realpath -m -- "$MEDIA_ROOT")" == / ]]; then
+    LogError "The search folder is /. Set DRB_MEDIA_REPO to your media folder, or give the folder with -d=PATH."
+    exit 1
+  fi
 
   # Call it a recap or call it a warning...
   [ "$searchSubs" == 1 ] && local r='recursively'

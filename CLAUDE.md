@@ -58,6 +58,12 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
      A drive letter or UNC mapping needs a Samba share on this server, so `l` (CreatePlaylist) and `u` now run `Require samba`
      for those (new `RequireSamba` in playlist.sh; not for URLs). Not inside GetWinPath: Require logs to stdout, which would
      go into the playlist lines.
+- Fixed on 2026-12-06: findvideo.sh sourced media-props.sh before media-config.sh, but media-props.sh calls
+  `ConfigGet_MEDIA_REPO` when it loads. This only showed when `DRB_EDITION` is not `Full` (then drbash.sh does not load the media
+  libs itself, in alphabetical order): `MEDIA_ROOT` was empty and the search ran in `/`. Normal installs set `DRB_EDITION`
+  (install.sh), so the owner has never seen it; this Debian machine's ~/.bashrc does not set it. findvideo.sh now sources
+  media-config.sh first. New (the owner asked): ParseCLI exits with an error if the search folder resolves to `/`
+  (`realpath -m`, so `//`, `/mnt/..` and a link to `/` count too), from DRB_MEDIA_REPO or `-d`. Port this check too.
 
 ### Plan
 1. Move code to the layout above. Make `dotnet/lib` and `media.net/lib` projects, and put the shared .NET libraries in place.
