@@ -33,12 +33,12 @@ VideoDeduper is part of the media module of Dr. Bash. The full edition installs 
 
 ## Build and test
 
-Requirements: the .NET 10 SDK (source `dotnet/dotnet.env.sh`), and `ffmpeg`.
+Requirements: the .NET 10 SDK (source `dotnet/dotnet.env.sh`), and `ffmpeg`. In this directory:
 
 ```
 dotnet build -c Release
-src/VideoDeduper/bin/Release/net10.0/VideoDeduper --help
-dotnet test
+bin/Release/net10.0/VideoDeduper --help
+dotnet test ../DrMedia.slnx
 ```
 
 The `media-dedupe` link in this directory points to the Release build of the program. It works
@@ -50,15 +50,9 @@ The results go to the first log that is available:
 
 1. If the `DRMEDIA_LOG` environment variable is set, the file in that location. If it is a
    directory, the file is `DRMEDIA.log` in it.
-2. The system log:
-   - Linux: the systemd journal. See earlier results with `journalctl -t VideoDeduper`. Each
-     entry also has structured fields, for example
-     `journalctl -t VideoDeduper DEDUPE_DECISION=duplicate`.
-   - Windows: the Application event log, with the source `VideoDeduper`. The source is not
-     registered, so Event Viewer shows a note that the description is not found, before the
-     text of the entry.
-3. `DRMEDIA.log` in the home directory, on other systems, or if the system log does not accept
-   the entry.
+2. The systemd journal. See earlier results with `journalctl -t VideoDeduper`. Each entry also
+   has structured fields, for example `journalctl -t VideoDeduper DEDUPE_DECISION=duplicate`.
+3. `DRMEDIA.log` in the home directory, if the journal does not accept the entry.
 
 In a log file, each entry starts with a line that has the time, and the report and the fields
 follow, indented by two spaces.
@@ -103,13 +97,14 @@ Any other uniform sound is not a match.
 Settings are in `appsettings.json` next to the program (or give a different file with `--config`).
 The file contains comments that explain each value.
 
-## Projects
+## Code
 
-| Project | Contents |
-|---|---|
-| `VideoDeduper` | The command-line interface only. |
-| `DrMedia.Dedupe` | The checks, the settings, the decision, and the report. |
-| `DrMedia.Video` | ffprobe metadata, frame extraction, SSIM, Chromaprint fingerprints, and audio levels. |
-| `DrMedia.Log` | Writes entries to the systemd journal, the Windows event log, or a file. |
+| Location | Namespace | Contents |
+|---|---|---|
+| `media.net/VideoDeduper/` | `DrMedia.VideoDeduper` | The command-line interface only. |
+| `media.net/Lib/Dedupe/` | `DrMedia.Lib.Dedupe` | The checks, the settings, the decision, and the report. |
+| `media.net/Lib/Video/` | `DrMedia.Lib.Video` | ffprobe metadata, frame extraction, SSIM, Chromaprint fingerprints, and audio levels. |
+| `dotnet/Lib/Log/` | `DrDotNet.Lib.Log` | Writes entries to the systemd journal, or to a file. |
 
-The libraries target `net10.0`, but the language version is limited to C# 8.0.
+The tests are in `media.net/Lib.Tests/` and `dotnet/Lib.Tests/`. The code targets `net10.0`,
+but the language version is limited to C# 8.0 (see `Directory.Build.props` in the repository root).

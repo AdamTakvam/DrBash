@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The ports of the Dr. Bash library scripts in lib/. One assembly for all of them. -->
+  <PropertyGroup>
+    <RootNamespace>DrDotNet.Lib</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DrDotNet.Lib.Tests" />
+  </ItemGroup>
+</Project>

@@ -13,7 +13,7 @@ PublishDotnet() {
   fi
 
   rm -rf "$build_dir/media.net"
-  dotnet publish media.net/VideoDeduper/src/VideoDeduper/VideoDeduper.csproj --configuration Release \
+  dotnet publish media.net/VideoDeduper/VideoDeduper.csproj --configuration Release \
     --runtime linux-x64 --self-contained false --output "$out" --verbosity quiet
 
   # mkbinlink names the link after the file, so the program file gets the command name.

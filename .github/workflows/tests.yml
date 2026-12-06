@@ -36,9 +36,6 @@ jobs:
 
   test-dotnet:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: media.net/VideoDeduper
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -53,5 +50,8 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
-      - name: Run VideoDeduper tests
-        run: dotnet test VideoDeduper.sln
+      - name: Run DrDotNet tests
+        run: dotnet test dotnet/Lib.Tests/DrDotNet.Lib.Tests.csproj
+
+      - name: Run DrMedia tests
+        run: dotnet test media.net/DrMedia.slnx

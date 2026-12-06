@@ -7,19 +7,30 @@ Moved from a Windows machine to Debian to do this work, because the scripts and 
 ### Decisions the owner made
 - This is a straight port. Do not change behavior, except where the owner said to.
 - Name: the C# program is `findvideo.net`. `findvideo.sh` stays too, for the 0.7 release. The C# one may take over the name `findvideo` in 0.8.
-- Layout, by where the Bash source is:
-  - `media.shd/*` → `media.net/` (one project per program, like `media.net/VideoDeduper/`).
-  - `media.lib/*` → `media.net/lib/` (one project; its .dll holds all the sources in that folder).
-  - `lib/*` → `dotnet/lib/` (one project; its .dll holds all the sources in that folder).
-  - A dependency in any other place: talk to the owner first.
-  - Existing .NET code can be moved to match this layout. `DrMedia.Video` and `DrMedia.Log` are now in `media.net/VideoDeduper/src/`.
-- Port the dependencies that findvideo needs into those libraries. If something is already in .NET (for example ffprobe properties in `DrMedia.Video`), use it.
+- Layout and names (decided 2026-12-06):
+  - `lib/*.sh` → `dotnet/Lib/`: one project (`DrDotNet.Lib.csproj`), no solution file.
+  - `media.lib/*.sh` → `media.net/Lib/`: one project (`DrMedia.Lib.csproj`).
+  - Each `media.shd/` script → `media.net/<Name>/`: one console-app project with one source file (`media.net/FindVideo/FindVideo.cs`)
+    and its references. VideoDeduper follows the same rule: `media.net/VideoDeduper/VideoDeduper.csproj` + `VideoDeduper.cs`.
+  - No other `*.shd/` directory is ported. A dependency in any other place: talk to the owner first.
+  - Port whole scripts, not only the functions that findvideo calls. Unit tests cover the functions that nothing calls yet.
+  - One `.sh` file → one `.cs` file. If a script splits naturally into more files, put them in a subdirectory with a short
+    name for the job (logging.sh → `dotnet/Lib/Log/`). Tell the owner when a script does not fit one file.
+  - Folders, files and classes use PascalCase. Namespaces follow the folders: `dotnet/` = `DrDotNet`, `media.net/` = `DrMedia`
+    (`media.net/Lib/Video/` = `DrMedia.Lib.Video`). Not `DrBash`: .NET is not Bash. Assembly names are the full namespace
+    (`DrDotNet.Lib.dll`, `DrMedia.Lib.dll`), so that the two `Lib` projects do not collide; programs keep their program name.
+  - Tests: a sibling folder `<Name>.Tests/` next to the project folder, with its own project: `media.net/FindVideo/` and
+    `media.net/FindVideo.Tests/`, `media.net/Lib.Tests/`, `dotnet/Lib.Tests/`. Never a folder inside the project folder.
+  - `media.net/DrMedia.slnx` lists the projects in `media.net/` (test projects too). `dotnet/Lib.Tests` runs on its own in CI (dotnet/Lib is a foreign reference, not in the solution).
+  - Server-side code only: Linux. No Windows or Mac code (the Windows event log journal was removed).
+  - `DrMedia.Video` → `media.net/Lib/Video/`, `DrMedia.Dedupe` → `media.net/Lib/Dedupe/`, `DrMedia.Log` → `dotnet/Lib/Log/`.
+- Port the scripts that findvideo needs into those libraries. If something is already in .NET (for example ffprobe properties in `DrMedia.Lib.Video`), use it.
 - Programs that findvideo runs (media-fixtitle, trashcan, and so on) stay as they are. Do not port them in this pass unless you must.
 - Privileges: keep the current logic. If the user can sudo, file operations use sudo (`runParam=-r`). Do not change to "retry with sudo when it fails".
   The owner is considering a later change: remove all sudo from the code, and the user runs the program with sudo or not. Give an opinion on that when asked.
 - The `x` command (show or set the program's state variables, for debugging) is ported too. In C#, it works on the program's state.
 - Tests: write many. xUnit, as VideoDeduper does. Add them to CI (`.github/workflows/tests.yml`, `test-dotnet` job).
-- C# rules: `media.net/VideoDeduper/Directory.Build.props`: net10.0, C# 8.0 only, nullable enabled, warnings are errors, XML doc comments.
+- C# rules: `Directory.Build.props` in the repository root (all .NET projects): net10.0, C# 8.0 only, nullable enabled, warnings are errors, XML doc comments.
 
 ### Line editor
 Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), and pre-filled text (rename with `e`).
@@ -66,9 +77,11 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   (`realpath -m`, so `//`, `/mnt/..` and a link to `/` count too), from DRB_MEDIA_REPO or `-d`. Port this check too.
 
 ### Plan
-1. Move code to the layout above. Make `dotnet/lib` and `media.net/lib` projects, and put the shared .NET libraries in place.
+1. Move code to the layout above. Make `dotnet/Lib` and `media.net/Lib` projects, and put the shared .NET libraries in place.
+   Layout done 2026-12-06.
 2. Port the dependencies: config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
    (FormatFilename, resolution names, properties display), `media.lib/playlist.sh`, input (EditorLine, history, EditFilename).
-3. `media.net/FindVideo` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
+3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
 5. build.sh / install.sh: publish it and link it as `findvideo.net` (full edition only). Add a README, and update the main README.
+

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The ports of the media library scripts in media.lib/, and the shared media code. One assembly for all of them. -->
+  <PropertyGroup>
+    <RootNamespace>DrMedia.Lib</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\dotnet\Lib\DrDotNet.Lib.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DrMedia.Lib.Tests" />
+  </ItemGroup>
+</Project>
