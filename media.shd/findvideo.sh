@@ -41,7 +41,8 @@ PrintHelp() {
   Log "\t\tor a quoted set of words to look for exactly as given,"
   Log "\t\tor an unquoted set of words to look for in any order anywhere in the filename (logical AND)."
   Log "\t\tNote: PATTERN is case-insensitive."
-  Log "\t\tNote: $ is not supported in regular expressions."
+  Log "\t\tNote: A leading ^ matches the start of the file name."
+  Log "\t\tNote: A trailing $ matches the end of the title, just before the [tags]."
   Log
   LogHeader "Environment Variables:"
   LogTable "\tDRB_MEDIA_REPOSEARCH\ttrue = Always search the configured repository directory regardless of where the command is invoked.
@@ -96,7 +97,7 @@ DisplayPromptHelp() {
   \t\tPlaylist creation will fail if you haven't already configured at least one drive mapping.
   \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE using the specified drive mapping.
   \tl ?\tGet more help using the playlist feature.
-  \tn\tApply file normalization rules (set via action 'a') to all files in result set.
+  \tn\tApply file normalization rules (media-fixtitle) to all files in result set.
   \tn #...\tApply file normalization rules to the specified files.
   \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo,
   \t\t  exit this program and run: mediamerge
@@ -115,12 +116,7 @@ DisplayPromptHelp() {
   \tPATH\tAn absolute (i.e. starts with a /) directory location (from the server's perspective) [default: Samba config tags].
   \tDRIVE_LETTER\tThe letter of a mapped network drive containing the media (from the client's perspective).
   \tUNC\tThe Windows SMB path to a network share containing the media. Remember to double-up your backslashes (see example below).
-  \tURL\tThe http(s):// style path to the media. 
-  \tVALUE\tA literal value.
-  \tEXPR\tAn extended regular expression (formatted for sed -E).
-  \tMODULE\tThe name of a filename normalization rule set. 
-  \t\tIf no parameters are supplied, the specified ruleset is opened in the default text editor.
-  \t\tIf a parameter is given, a corresponding rule is added (permanently)." 
+  \tURL\tThe http(s):// style path to the media."
   Log
   LogHeader "Examples:" 
   Log "\t1. To get the properties of the fourth search result: $(ColorText LGREEN 'p 4')"
@@ -129,9 +125,7 @@ DisplayPromptHelp() {
   Log "\t4. To generate a playlist from the current matches: $(ColorText LGREEN 'l "My Playlist" /share/videos/=Z')"
   Log "\t5. To generate a playlist from the current matches: $(ColorText LGREEN 'l "My Playlist" /share/videos/=https://myserver/videos/')"
   Log "\t6. To generate a playlist from the current matches: $(ColorText LGREEN 'l "My Playlist" /share/videos/=\\\\\myserver\\Videos\\')"
-  Log "\t7. To automatically delete all files with a .tmp extension from the staging area (the next time media files are processed): $(ColorText LGREEN 'a del .tmp$')"
-  Log "\t8. To add a file deletion rule: $(ColorText LGREEN 'c file-delete "Tom Green"')" 
-  Log "\t9. To edit global configuration: $(ColorText LGREEN 'c config')" 
+  Log "\t7. To copy the current matches into a new directory: $(ColorText LGREEN 'a /share/videos/Narnia')"
   Log
 }
 
@@ -845,9 +839,9 @@ ParseCLI() {
         interactive=1 ;;
       -I)
         interactive=0 ;;
-      -s)
+      -r)
         searchSubs=1 ;;
-      -S)
+      -R)
         searchSubs=0 ;;
       -d*)
         MEDIA_ROOT="${p#*=}" ;;
