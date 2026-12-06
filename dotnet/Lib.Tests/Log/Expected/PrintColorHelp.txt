@@ -1,0 +1,24 @@
+[1;37mColors:[0m
+      Code  Color
+      30    BLACK
+      31    RED
+      32    GREEN
+      33    BROWN
+      34    BLUE
+      35    PURPLE
+      36    CYAN
+      37    LGRAY
+
+[1;37mStyles:[0m
+      Code  Effect
+      0     Nothing / Standard
+      1     Increase brightness (except BLACK)
+      2     Decrease brightness (except BLACK)
+      3     Italics
+      4     Underline
+      5     Blinking (stops after a little while)
+      6     Blinking (identical to 5)
+      7     Inverse foreground/background colors (except when the same color)
+
+[1;37mBackgrounds:[0m
+	40-47	Map to 30-37 (e.g. a red background would be 41)

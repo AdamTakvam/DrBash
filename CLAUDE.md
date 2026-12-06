@@ -78,10 +78,23 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 
 ### Plan
 1. Move code to the layout above. Make `dotnet/Lib` and `media.net/Lib` projects, and put the shared .NET libraries in place.
-   Layout done 2026-12-06.
+   Done 2026-12-06, with logging.sh ported (`dotnet/Lib/Log/`, see "logging.sh port" below).
 2. Port the dependencies: config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
    (FormatFilename, resolution names, properties display), `media.lib/playlist.sh`, input (EditorLine, history, EditFilename).
 3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
 5. build.sh / install.sh: publish it and link it as `findvideo.net` (full edition only). Add a README, and update the main README.
 
+### logging.sh port (`dotnet/Lib/Log/`, namespace `DrDotNet.Lib.Log`)
+- `Logger` (instance: Output, Error, journal, Columns; the Bash globals QUIET/VERBOSE/DEBUG are properties), `LogFormat`, `Colors`.
+  The journal classes are the former `DrMedia.Log`. Every Bash function has a C# member with the same name; its doc says "Bash: NAME".
+- Differences, because they are Bash idioms: no escape interpretation (`printf %b`) — C# literals already have the characters,
+  and runtime interpretation caused the `Z:\a.mp4` bell bug; the `-l` options are then the same as the others. No `--` (stdin).
+  No `-e` option of ColorText (it was for sed). Inline functions (`$(Header ...)`, `$(LogParamsHelp)`) return strings.
+  Journal options for the logger command are not ported (the identifier is set when the journal opens).
+- Bash bugs fixed in the port (each has a test): LogError/LogVerbose lost the color if the first argument had an `l`; quiet mode
+  also hid stderr output; LogColor added a space; LogHeaderError wrote `--`; LogTableLiteral width, right-aligned column 2, and a
+  text comparison of row counts; CreateFontCode corrected only the first value out of range; LogParamsHelp -vv=0 failed;
+  Log with a color and an empty message did not end the color; LogUnderline and LogTableLiteral ignored quiet mode;
+  ColorText's invalid-color branch and GetColorCode's error check were dead code (`[ $? ]` is always true).
+- Expected Bash output for PrintColorHelp and ShowAllFontStyles is in `dotnet/Lib.Tests/Log/Expected/`.

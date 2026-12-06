@@ -10,6 +10,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Output of the Bash functions in lib/logging.sh, captured on Debian. -->
+    <None Include="Log/Expected/*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Lib\DrDotNet.Lib.csproj" />
   </ItemGroup>
 </Project>
