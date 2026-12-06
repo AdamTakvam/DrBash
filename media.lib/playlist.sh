@@ -46,7 +46,7 @@ PlaylistHelp() {
 }
 
 _GetShareMap() {
-  [ "$1" ] && return
+  [ "$1" ] || return 99
 
   local -n pathMap="$1"
   local -r confFile="/etc/samba/smb.conf"
@@ -76,17 +76,50 @@ _GetShareMap() {
   [ "${#pathMap[@]}" == 0 ] && return 1 || return 0
 }
 
+# Tells whether a client root is a URL (https://server/videos) rather than a drive letter or a UNC path.
+# + $1 = The client root
+# - return = 0 = It is a URL; 1 = It is not
+IsUrlRoot() {
+  [[ "$1" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// ]]
+}
+
+# Installs samba if a client root is a drive letter or a UNC path: a client can only reach those through a Samba share.
+#   The script dies if samba cannot be installed (see Require).
+# + $@ = The client roots of the mappings in use
+RequireSamba() {
+  local _root
+  for _root in "$@"; do
+    IsUrlRoot "$_root" || { Require samba; return 0; }
+  done
+}
+
+# Converts a path on this server to the path a client uses for the same file.
+# + $1 = The name of an assoc array that maps server paths to client roots.
+#        A client root is a drive letter (Z, Z: or Z:\), a UNC path (\\server\share) or a URL (https://server/videos).
+# + $2 = The server path of the file
+# - stdout = The client path: Z:\sub\a.mp4, \\server\share\sub\a.mp4 or https://server/videos/sub/a.mp4
+# - return = 0 = Converted; 1 = No mapping covers the file; 99 = No map name given
 GetWinPath() {
   [[ "$1" ]] || return 99
 
   local -n _shareMap="$1"
   local _linuxPath="$2"
+  local _mapPath _root _rest _target
 
   for _mapPath in "${!_shareMap[@]}"; do
-    if [[ "$_linuxPath" =~ ^"$_mapPath" ]]; then
-      printf "%s" "$(echo -n "$_linuxPath" | sed -E -e "s|$_mapPath|${_shareMap[$_mapPath]}:|" -e 's|/|\\|g')"
-      return 0
+    _root="${_mapPath%/}"
+    [[ "$_linuxPath" == "$_root"/* ]] || continue
+
+    _rest="${_linuxPath#"$_root"/}"
+    _target="${_shareMap[$_mapPath]}"
+    if IsUrlRoot "$_target"; then
+      printf '%s/%s' "${_target%/}" "$_rest"
+    elif [[ "$_target" =~ ^([A-Za-z]):?\\?$ ]]; then
+      printf '%s:\\%s' "${BASH_REMATCH[1]}" "${_rest//\//\\}"
+    else
+      printf '%s\\%s' "${_target%\\}" "${_rest//\//\\}"
     fi
+    return 0
   done
   return 1
 }
@@ -117,6 +150,8 @@ CreatePlaylist() {
     LogError "$(ColorText LRED "FATAL: No drive mapping could be inferred through any available means.")"
     return 20
   fi
+
+  RequireSamba "${shareMap[@]}"
 
   for k in "${!shareMap[@]}"; do 
     LogVerbose "$k → ${shareMap[$k]}"; 
@@ -188,6 +223,6 @@ CreatePlaylist() {
   fi
 
   PLAYLIST_FILE="$outFile"
-  PLAYLIST_WINFILE="$(GetWinPath 'shareMap' "$outFile")"
+  PLAYLIST_WINFILE="$(GetWinPath 'shareMap' "$outFile")" || PLAYLIST_WINFILE="$outFile"
   return 0
 }

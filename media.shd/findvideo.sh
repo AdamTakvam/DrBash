@@ -107,7 +107,7 @@ DisplayPromptHelp() {
   \tr\tRefresh/Redisplay the list of matches.
   \ts PATTERN\tInitiate a new title search using PATTERN.
   \tu\tToggle between file and URL style output.
-  \tu [PATH=DRIVE_LETTER|UNC|URL]\tSet a path mapping (equates a path on the server with something you can access from a client) 
+  \tu PATH=DRIVE_LETTER|UNC|URL\tSet a path mapping for this session (equates a path on the server with something you can access from a client) and show URL style output.
   \tw\tReset permissions for all files in search directory"
   Log
   LogHeader "Parameter Types:"
@@ -263,7 +263,7 @@ DisplayResults() {
       LogHeader "\nMatches:"
       for (( i=0; i < ${#videos[@]}; i++ )); do
         Log -n "$i) "
-        [[ $displayURLs == 1 ]] && Log "$(GetURL "${videos[$i]}")" \
+        [[ $displayURLs == 1 ]] && Log -l "$(GetURL "${videos[$i]}")" \
                                 || Log "$(FormatFilename "${videos[$i]}")"
       done
     else # Format results for computer consumption.
@@ -356,13 +356,31 @@ DoCommand() {
         AddSearchTerms "$@"
       fi ;;
     u)              # Get URLs
-      if [[ "$(ConfigGet_MEDIA_MAP)" ]]; then
+      if [[ "$1" ]]; then
+        local -a mapBits
+        Split mapBits '=' "$1"
+        if [[ ${#mapBits[@]} == 2 ]]; then
+          RequireSamba "${mapBits[1]}"
+          ConfigSet_MEDIA_MAP "$1"
+          Log "Drive mapping saved for this session."
+          displayURLs=1
+          SetRedisplayResultsFlag
+        else
+          LogError "Path mapping specified improperly: $1"
+        fi
+      elif [[ "$(ConfigGet_MEDIA_MAP)" ]]; then
+        if [[ $displayURLs == 0 ]]; then
+          local -a mapBits
+          Split mapBits '=' "$(ConfigGet_MEDIA_MAP)"
+          RequireSamba "${mapBits[1]}"
+        fi
         [[ $displayURLs == 0 ]] && displayURLs=1 || displayURLs=0
         SetRedisplayResultsFlag
       else
         LogError "Cannot display URLs because DRB_MEDIA_MAP is not set.
-        Set it with the command: drbashctl media DRB_MEDIA_MAP <serverpath>=<URL>"
-      fi ;;      
+        Set it for this session with: u PATH=DRIVE_LETTER|UNC|URL
+        Or with the command: drbashctl media DRB_MEDIA_MAP PATH=DRIVE_LETTER|UNC|URL"
+      fi ;;
     w)
       ResetFilePerms ;;
     x)
@@ -675,21 +693,19 @@ GetFileProps() {
 }
 
 # Command: u
+# Prints the client path of a media file, using the mapping in DRB_MEDIA_MAP (PATH=DRIVE_LETTER|UNC|URL).
 GetURL() {
   local mediaFile="$1"
   local -a driveMap
+  local -A _urlMap
 
   [[ "$mediaFile" ]] || return 99
-  [[ "$(ConfigGet_MEDIA_MAP)" ]] || return 30  # e.g. Z=/movies
-  
-  Split driveMap = "$(ConfigGet_MEDIA_MAP)"  
+  Split driveMap = "$(ConfigGet_MEDIA_MAP)"
   [[ ${#driveMap[@]} == 2 ]] || return 30
 
-  if [[ "$mediaFile" =~ ^${driveMap[0]} ]]; then
-    printf "%s" "$(echo "$mediaFile" | sed -E "s|^${driveMap[0]}|${driveMap[1]::1}:|")"
-  else
-    printf "%b" "Error: Configured media file mapping cannot resolve media file path"
-  fi
+  _urlMap["${driveMap[0]}"]="${driveMap[1]}"
+  GetWinPath '_urlMap' "$mediaFile" \
+    || printf "%b" "Error: Configured media file mapping cannot resolve media file path"
 }
 
 # Command: d

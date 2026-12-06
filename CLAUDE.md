@@ -40,12 +40,24 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   3. `mv` used `$filename`, which was the caller's variable, not its own. It worked only because of Bash dynamic scope; it now uses `$_filename`.
      `-e` (edit the extension) set `_extEdit` but read `extEdit`, so it had no effect; it now uses `_extension`. findvideo does not use `-e`.
      Also fixed: `media.shd/media-merge.sh` passed the text "file1" to `EditFilename -r` instead of `"$file1"`.
-- To check again on Debian (the owner says that this works and has never seen this result):
-  5. Drive mappings. In Git Bash on Windows, `GetWinPath` (media.lib/playlist.sh) gave:
-     `/share/videos/=Z` → `Z:sub\a.mp4`; `=https://myserver/videos/` → `https:\\myserver\videos\:sub\a.mp4`;
-     UNC → the backslashes were removed. Possibly the mapping must be entered in a different form than in this test. Run it again on Debian
-     with the forms that the owner uses, and record the results as port tests. `GetURL` (the `u` action) uses only
-     the first character of the mapping value (`${driveMap[1]::1}:`).
+- Fixed on 2026-12-06 (the owner: do not port bugs; fix them if the fix is clear). Tested on Debian with findvideo.sh end to end:
+  5. Drive mappings. Before, only a drive letter worked (`/share/videos/=Z` gave `Z:a.mp4`); URL and UNC mappings gave
+     `https:\\myserver\videos\:a.mp4` and `\myserverVideos:a.mp4`, and `u` showed only the first character (`h:a.mp4`).
+     Now `GetWinPath` (media.lib/playlist.sh) builds the client path from the kind of value, and `GetURL` (findvideo.sh) uses it.
+     File `/share/videos/sub/a.mp4`; PATH may end in `/` or not:
+     | mapping value (as typed after `l T /share/videos/=`) | playlist line and `u` output |
+     |-----------------------------------------------------|------------------------------|
+     | `Z`, `Z:`, `Z:\\` (typed `Z:\\\\`)                    | `Z:\sub\a.mp4` (the letter case is kept) |
+     | `https://myserver/videos/` or without the last `/`  | `https://myserver/videos/sub/a.mp4` (no URL encoding, as before) |
+     | `\\\\myserver\\Videos\\` (help example 6; the prompt `eval` halves the backslashes) | `\\myserver\Videos\sub\a.mp4` |
+     PATH matches only at a folder boundary (`/share/videos` does not match `/share/videos2/x.mp4`); `/` matches every file.
+     Also fixed: `_GetShareMap` returned at once when it was given its argument (`[ "$1" ] && return`), so the smb.conf
+     `# DriveLetter:` fallback for `l` never worked. `Playlist created:` showed nothing when the playlist folder is not on a
+     mapped share; it now shows the server path. `u PATH=...` now sets the mapping for this session and turns on URL output,
+     as the help says; `u` alone still toggles. The `u` output is logged with `Log -l` (without it, `\a` in `Z:\a.mp4` is a bell).
+     A drive letter or UNC mapping needs a Samba share on this server, so `l` (CreatePlaylist) and `u` now run `Require samba`
+     for those (new `RequireSamba` in playlist.sh; not for URLs). Not inside GetWinPath: Require logs to stdout, which would
+     go into the playlist lines.
 
 ### Plan
 1. Move code to the layout above. Make `dotnet/lib` and `media.net/lib` projects, and put the shared .NET libraries in place.
