@@ -99,6 +99,23 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   ColorText's invalid-color branch and GetColorCode's error check were dead code (`[ $? ]` is always true).
 - Expected Bash output for PrintColorHelp and ShowAllFontStyles is in `dotnet/Lib.Tests/Log/Expected/`.
 
+### Bash plumbing that is not ported (the owner decided 2026-12-06)
+- `lib/arrays.sh`, `lib/string.sh`, `lib/datatypes.sh` and the `=` loader of `lib/cli.sh` are not ported: .NET has them.
+  Ported code uses .NET directly where Bash used them. The argument parsing of `cli.sh` is ported (`dotnet/Lib/Cli.cs`).
+
+### cli.sh, general.sh, run.sh, files.sh and help.sh port (`dotnet/Lib/`)
+- `Cli.cs`, `General.cs`, `Files.cs`, `Help.cs`, `Runner.cs` (run.sh: a C# class cannot have a member `Run.Run`).
+- Not ported (Bash only): `IsSourced`, `RunMain`, `unset CDPATH`. Run finds and runs files only (no shell functions,
+  aliases or builtins). `Run "$@"` = `Run`, `$(Run ...)` = `RunRead`, the stdin form = `RunLine` (bash -c).
+  `Require` throws `RequireException` (Bash: exit); the program must exit with its ExitCode.
+- Bash bugs fixed: GetParamName took the text after the last `-` (`-d=/a-b` gave `b`); GetParamValue took the text after
+  the last `=`; Require used the package name as a grep pattern; quiet mode emptied `$(Run ...)` output; help.sh did not end
+  the Usage line, did not write HelpUsage, and wrote sample text for HelpParams. The logging port's FormatTable kept rows of
+  only spaces and tabs (column -t removes them).
+- Not fixed yet (findvideo, step 3): `IsInteractive` checks PS1, which a script never sees (not exported), so it is always
+  false. findvideo.sh calls it the wrong way round (`if IsInteractive; then interactive=0`), so the two bugs cancel out and
+  interactive mode never turns off, even when the output is piped. The port keeps IsInteractive as it is.
+
 ### config.sh and media-config.sh port (`dotnet/Lib/Config.cs`, `media.net/Lib/MediaConfig.cs`)
 - `Config` holds the shell variables: the environment first, then each sourced file (a file wins, as in Bash). `ConfigGet`
   gives the default for an unset or empty setting. Modules add their file and defaults with `AddConfigFile` (Bash: the media

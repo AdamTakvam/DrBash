@@ -321,7 +321,7 @@ namespace DrDotNet.Lib.Log
         /// <summary>
         /// Formats tab-separated text as a table, as "column -t -s $'\t'" does. Bash: FormatTable.
         /// Each column is as wide as its widest value plus two spaces. The last column is not filled.
-        /// Empty lines are removed. Color sequences do not count in the width.
+        /// Lines that are empty or have only spaces and tabs are removed. Color sequences do not count in the width.
         /// </summary>
         /// <param name="text">The text. A tab separates the columns, and a line break separates the rows.</param>
         /// <returns>The rows of the table, with a line break between them and no line break at the end.</returns>
@@ -333,7 +333,7 @@ namespace DrDotNet.Lib.Log
             var rows = new List<string[]>();
             foreach (string line in text.Split('\n'))
             {
-                if (line.Length > 0)
+                if (line.Trim(' ', '\t').Length > 0)
                     rows.Add(line.Split('\t'));
             }
 

@@ -302,6 +302,13 @@ namespace DrDotNet.Lib.Tests.Log
         }
 
         [Fact]
+        public void FormatTable_BlankRows_AreRemoved()
+        {
+            // column -t removes a row with only spaces and tabs, and the row does not count in the widths.
+            Assert.Equal("  x\n  y", Logger.FormatTable("\tx\n\ty\n  \n \t \n"));
+        }
+
+        [Fact]
         public void LogTableLiteral_AlignsTheRightColumn()
         {
             // Fixed bugs: Bash made the left column too narrow, aligned the right column on the right,
