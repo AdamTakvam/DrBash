@@ -98,3 +98,17 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   Log with a color and an empty message did not end the color; LogUnderline and LogTableLiteral ignored quiet mode;
   ColorText's invalid-color branch and GetColorCode's error check were dead code (`[ $? ]` is always true).
 - Expected Bash output for PrintColorHelp and ShowAllFontStyles is in `dotnet/Lib.Tests/Log/Expected/`.
+
+### config.sh and media-config.sh port (`dotnet/Lib/Config.cs`, `media.net/Lib/MediaConfig.cs`)
+- `Config` holds the shell variables: the environment first, then each sourced file (a file wins, as in Bash). `ConfigGet`
+  gives the default for an unset or empty setting. Modules add their file and defaults with `AddConfigFile` (Bash: the media
+  module defines MediaConfigFile). global.conf missing: `ConfigException` (Bash: exit 1); the program must exit 1.
+- Support files with no .sh of their own: `ShellSyntax.cs` (reads Bash assignments and associative arrays, quotes values;
+  Bash `source`/`eval` do this natively) and `ExtendedRegex.cs` (POSIX ERE → .NET: [[:classes:]], `\` in brackets, `\<\>`).
+  A config line that is not an assignment is logged and skipped (Bash would run it). The real tag files parse identically.
+- Bash bugs fixed: media defaults were the literal text `~/Videos` (never expanded); data file paths used `${DRB_DATA:-.}`
+  (the current directory) instead of the DRB_DATA default; IsMediaFile did not lower-case the list entries; ConfigSet appended
+  to the last line of a file without a final line break; GetDrBashModules used `$DRB_SRC` without its default.
+- `[assembly: SupportedOSPlatform("linux")]` for all projects (Directory.Build.props): server-side code is Linux only.
+- In the interactive shell of the owner, `grep` is a function that runs ugrep. Scripts use GNU grep (/usr/bin/grep).
+  Use /usr/bin/grep when you take expected results from grep.

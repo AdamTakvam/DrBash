@@ -13,4 +13,10 @@
     <Product Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/media.net/'))">DrMedia</Product>
     <Product Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/dotnet/'))">DrDotNet</Product>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Server-side code for Linux only: the platform analyzer does not ask for checks for other systems. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>
