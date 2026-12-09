@@ -37,7 +37,32 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 .NET `Console.ReadLine` has none of this. Decision: use an existing NuGet package; do not write an editor.
 - Required: up/down command history, and pre-filled text that the user can edit.
 - Not required: vi mode and other readline features.
-- If more than one package meets the requirements, choose the one that also supports Qt. The owner hinted that Qt is coming.
+- No Qt requirement (the owner dropped it on 2026-12-06: a client would be for Windows, and a separate effort).
+- Package tests (2026-12-06, in a pty with real keys: pre-fill "abc", Backspace, X, Enter, then Up, Enter):
+  - ReadLine.Reboot 3.4.1: pre-fill and history both work, C# 8 is fine (static API). MIT, no dependencies, deprecated (2022).
+  - RadLine 0.10 (preview, MIT, needs Spectre.Console, released 2026-06): pre-fill and history both work, but the Up and Down
+    keys must be bound to history (by default they move between lines; history is Ctrl+Up/Down):
+    `editor.KeyBindings.Add<PreviousHistoryCommand>(ConsoleKey.UpArrow, (ConsoleModifiers?)null);` (needs `using RadLine;`),
+    the same for `NextHistoryCommand` and DownArrow. Its `Prompt` and `Text` are `init` properties, so the calling project
+    needs LangVersion 9.0 (C# 8 gives CS8400). Set them in an object initializer: `new LineEditor { Prompt = ..., Text = ... }`.
+    One editor per pre-fill; history is per editor (`editor.History.Add`).
+  - Terminaux 8.10 (19 MB, many unrelated dependencies): failed the quick test. UglyPrompt 0.4: no pre-fill.
+    ReadLine 2.0.1 (2018): the default is not editable. PrettyPrompt 7.0: needs net11.0.
+  - The owner (2026-12-06): "I don't give a shit about running C# 9 or 10. But I still don't want to see you use any of that
+    garbage." So a higher LangVersion is OK only to use such a package; our code stays C# 8 style.
+- Decided 2026-12-09: RadLine, with LangVersion 9.0 only in `DrDotNet.Lib.csproj` (only for RadLine's `init` properties;
+  the root Directory.Build.props stays 8.0). Rule: no C# 9+ features in our code.
+- input.sh port: done 2026-12-09, `dotnet/Lib/Input.cs` (`Input`, `ITerminal`, `ConsoleTerminal`, `PromptType`).
+  RadLine is used only in `ConsoleTerminal`; tests use a scripted `ITerminal`. Tested in a pty with real keys (pre-fill,
+  Up, a `[x]` prompt, ReadChar, TriggerLine, EditFilename -r). Prompts go to stderr (as `read -p`); the prompt is escaped
+  for Spectre markup. If stdin or stderr is not a terminal, EditorLine reads a plain line (as `read -e` does).
+  - Results are return values (EditFilename and Prompt: an out parameter and the Bash status). `set -o vi` and the extra
+    read options that the Bash functions pass on (`$3+`/`$4+`: -n, -s, -t) are not ported. EditFilename -r: RunMode.Auto.
+  - Bash bugs fixed (the owner approved Prompt and TriggerLine; the rest are clear): Prompt read `$ptype` but set `$pType`
+    (always 99); Selection needs 2+ options and shows `Y/n/q`; Integer tested `$p` and took text as 0. TriggerLine tested
+    `$triggerChars` (unset), matched keys as a regex (with a literal `\n`, so `n` was a trigger) and wrote the prompt before
+    every key. EditFilename: an empty name renamed the file to `.mp4`; a name without an extension became `b.a`; `/a` gave
+    `//b`. GetFileExtension: no dot gave the whole name, a dot in a folder name gave `d/b`. The Bash script is not changed.
 
 ### findvideo.sh bugs
 - Fixed on 2026-12-06 (help and option names only):
@@ -79,7 +104,8 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 ### Plan
 1. Move code to the layout above. Make `dotnet/Lib` and `media.net/Lib` projects, and put the shared .NET libraries in place.
    Done 2026-12-06, with logging.sh ported (`dotnet/Lib/Log/`, see "logging.sh port" below).
-2. Port the dependencies: config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
+2. Port the dependencies (status 2026-12-09: config, media-config, logging, cli, general, run, files, help and input are
+   done. Next: media-props.sh, then playlist.sh): config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
    (FormatFilename, resolution names, properties display), `media.lib/playlist.sh`, input (EditorLine, history, EditFilename).
 3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.

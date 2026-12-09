@@ -2,7 +2,13 @@
   <!-- The ports of the Dr. Bash library scripts in lib/. One assembly for all of them. -->
   <PropertyGroup>
     <RootNamespace>DrDotNet.Lib</RootNamespace>
+    <!-- Only for the init properties of RadLine (Input.cs). Our code stays C# 8 (Directory.Build.props): no C# 9+ features. -->
+    <LangVersion>9.0</LangVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The line editor for Input.cs (lib/input.sh uses readline). -->
+    <PackageReference Include="RadLine" Version="0.10.0" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DrDotNet.Lib.Tests" />
   </ItemGroup>
