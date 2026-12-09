@@ -684,8 +684,8 @@ GetFileProps() {
     if (( duration - prev_duration > $groupingTolerance )); then
       flush_group
     elif (( duration == prev_duration )); then
-      style=4                               # italics
-      [[ "$size" == "$prev_size" ]] && style=5    # underline
+      style=3                               # italics
+      [[ "$size" == "$prev_size" ]] && style=4    # underline
     fi
 
     group_props+=("$(printf "%d~%s" "$style" "$b64_vInfo")") 

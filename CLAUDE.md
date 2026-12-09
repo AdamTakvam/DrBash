@@ -99,6 +99,11 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   background 0 to 40 (black). Now a background of 0 means none (`\e[style;colorm`), in `lib/logging.sh` and
   `dotnet/Lib/Log/Colors.cs`. findvideo is the only caller with 0; ShowAllFontStyles output is unchanged.
   (Code 40 is the theme's "black": the owner saw it as blue.)
+- Fixed on 2026-12-09 (the owner agreed): `p` used styles 4 and 5 where the comments say italics and underline; 4 is
+  underline and 5 is blink, which terminals do not show. Now 3 (italics: the same duration as the one before) and 4
+  (underline: the same duration and size). Tested with findvideo.sh on Debian.
+- To fix in the port only (the owner, 2026-12-09; findvideo.sh stays as it is): `p`'s "the same size" compares mediainfo's
+  rounded "File size" text (`6.23 KiB`), so different files can match. The port compares the exact size in bytes.
 - Fixed on 2026-12-06: findvideo.sh sourced media-props.sh before media-config.sh, but media-props.sh calls
   `ConfigGet_MEDIA_REPO` when it loads. This only showed when `DRB_EDITION` is not `Full` (then drbash.sh does not load the media
   libs itself, in alphabetical order): `MEDIA_ROOT` was empty and the search ran in `/`. Normal installs set `DRB_EDITION`
