@@ -7,7 +7,7 @@ declare -g __playlist=1
 PlaylistHelp() {
   tabs 4
   LogUnderline 'PlayList Help:' '#'
-  Log "In order to generate a Windows Media Player playlist, it is necessary to have a mapping betwwen the path to the media files on this computer and how they are mapped on the Windows computer where you wish to view the media."
+  Log "In order to generate a Windows Media Player playlist, it is necessary to have a mapping between the path to the media files on this computer and how they are mapped on the Windows computer where you wish to view the media."
   Log "Unfortunately, creation of playlists for Mac and Linux clients is not currently supported."
   Log "To create the mapping, you need sudo permissions on this server."
   Log
@@ -23,9 +23,9 @@ PlaylistHelp() {
   LogHeader "Environment Variables:"
   LogTable "\tPLAYLIST_STRICT\tSet to any value to have playlist generation be cancelled if a file is encountered for which there is no mount path (default: skip that file)
   \tPLAYLIST_TITLE\tThe name/title of the playlist
-  \tPLAYLIST_FILE\tThe fully-qualified file name to save the playlist is (without extension). 
+  \tPLAYLIST_FILE\tThe fully-qualified file name to save the playlist as (without extension). 
   \t\tIf not specified, the path will be assumed to be: $HOME/Videos/Playlists
-  \t\tIf not specified, the file name will be \$PLAYLIST_TITLE.m3u8).
+  \t\tIf not specified, the file name will be \$PLAYLIST_TITLE.m3u8.
   \t\tNote: This value will be replaced with the fully-qualified file name of the new playlist once generated." 
   Log
   LogHeader "Document mapping:"
