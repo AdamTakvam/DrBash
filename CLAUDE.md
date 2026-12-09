@@ -114,8 +114,8 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 ### Plan
 1. Move code to the layout above. Make `dotnet/Lib` and `media.net/Lib` projects, and put the shared .NET libraries in place.
    Done 2026-12-06, with logging.sh ported (`dotnet/Lib/Log/`, see "logging.sh port" below).
-2. Port the dependencies (status 2026-12-09: config, media-config, logging, cli, general, run, files, help, input and
-   media-props are done. Next: playlist.sh): config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
+2. Port the dependencies. Done 2026-12-09 (config, media-config, logging, cli, general, run, files, help, input,
+   media-props, playlist). Next: step 3: config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
    (FormatFilename, resolution names, properties display), `media.lib/playlist.sh`, input (EditorLine, history, EditFilename).
 3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
@@ -134,6 +134,18 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - The full table is indented by 8 spaces, as in Bash (there it comes from the source indentation of the LogTable lines).
 - For step 3 (findvideo): `LogColor LGREEN "$(FormatFilename "$file") deleted"` runs after the file is deleted, so
   FormatFilename gives nothing and the message is " deleted". Format the name before the delete in the port.
+
+### playlist.sh port (`media.net/Lib/Playlist.cs`, class `Playlist`)
+- PLAYLIST_STRICT/TITLE/FILE/WINFILE are properties (the first three start from the environment). Files and maps are
+  collections, not array names. `_GetShareMap` is `GetShareMap`; the smb.conf path is a constructor parameter (tests).
+  `RequirePackage` (internal) lets tests skip installing samba. `tabs 4` runs only when the output is a terminal (Bash also
+  wrote the codes into files and pipes). The overwrite question uses `Input.ReadChar` (stderr; Bash: stdout).
+- `Lib.Tests/Expected/PlaylistHelp.txt` is the Bash help output (HOME=/home/u, without the `tabs` codes); the port matches it.
+  The playlist bytes match Bash (od -c): BOM, CRLF, `#title.m3u8`.
+- Bash bugs fixed: GetWinPath took the first match in the random order of the associative array (now the longest path);
+  smb.conf path values kept trailing spaces; PLAYLIST_STRICT left a partial playlist; when no file was mapped, an
+  existing playlist that the user agreed to overwrite was deleted. The playlist is now written in one step at the end.
+- Help typos fixed in both (the owner, 2026-12-09): "betwwen", "save the playlist is", and a stray ")" after `$PLAYLIST_TITLE.m3u8`.
 
 ### logging.sh port (`dotnet/Lib/Log/`, namespace `DrDotNet.Lib.Log`)
 - `Logger` (instance: Output, Error, journal, Columns; the Bash globals QUIET/VERBOSE/DEBUG are properties), `LogFormat`, `Colors`.

@@ -13,6 +13,10 @@
     <ProjectReference Include="..\Lib\DrMedia.Lib.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Output of the Bash functions in media.lib/, captured on Debian. -->
+    <None Include="Expected/*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The settings tests check the settings file that VideoDeduper ships. -->
     <None Include="..\VideoDeduper\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

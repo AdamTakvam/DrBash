@@ -1,6 +1,8 @@
 # General exclusions
 _*
 *.txt
+# Expected output of the Bash functions, for the .NET tests
+!**/Expected/*.txt
 
 #
 # Python Excludes
