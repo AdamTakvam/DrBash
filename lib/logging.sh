@@ -746,7 +746,7 @@ ShowAllFontStyles() {
 # So you need to run it through a Log or Log -n for it to actually work.
 # + $1 = 30-37 : Color code
 # + $2 = 0-7 : Style code
-# + $3 = 40-47 : Background color code
+# + $3 = 40-47 : Background color code (0 = no background color: the terminal's background stays)
 CreateFontCode() {
   local -i color=${1:-0}
   local -i style=${2:-0}
@@ -758,6 +758,10 @@ CreateFontCode() {
     return 0
   fi
 
+  # No background color: leave it out of the code (it used to become 40, a black background)
+  local -i noBgrnd=0
+  (( bgrnd == 0 )) && { noBgrnd=1; bgrnd=40; }
+
   # Correct invalid params to something that works
   if (( color < 30 || color > 37 )); then
     color=$(( (color % 8) + 30 ))
@@ -767,7 +771,11 @@ CreateFontCode() {
     bgrnd=$(( (bgrnd % 8) + 40 ))
   fi
   
-  printf '\\e[%d;%d;%dm' $style $color $bgrnd
+  if (( noBgrnd )); then
+    printf '\\e[%d;%dm' $style $color
+  else
+    printf '\\e[%d;%d;%dm' $style $color $bgrnd
+  fi
 }
 
 # Prints all of the available color names in their respective color.

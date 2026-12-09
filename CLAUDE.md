@@ -94,6 +94,11 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
      A drive letter or UNC mapping needs a Samba share on this server, so `l` (CreatePlaylist) and `u` now run `Require samba`
      for those (new `RequireSamba` in playlist.sh; not for URLs). Not inside GetWinPath: Require logs to stdout, which would
      go into the playlist lines.
+- Fixed on 2026-12-09 (the owner): `p` showed results on a black background. It must use text colors and effects only, never
+  a background color. Cause: findvideo calls `LogColorCSB $color $style 0`, and CreateFontCode changed the out-of-range
+  background 0 to 40 (black). Now a background of 0 means none (`\e[style;colorm`), in `lib/logging.sh` and
+  `dotnet/Lib/Log/Colors.cs`. findvideo is the only caller with 0; ShowAllFontStyles output is unchanged.
+  (Code 40 is the theme's "black": the owner saw it as blue.)
 - Fixed on 2026-12-06: findvideo.sh sourced media-props.sh before media-config.sh, but media-props.sh calls
   `ConfigGet_MEDIA_REPO` when it loads. This only showed when `DRB_EDITION` is not `Full` (then drbash.sh does not load the media
   libs itself, in alphabetical order): `MEDIA_ROOT` was empty and the search ran in `/`. Normal installs set `DRB_EDITION`

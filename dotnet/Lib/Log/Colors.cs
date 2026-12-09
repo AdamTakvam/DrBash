@@ -120,7 +120,7 @@ namespace DrDotNet.Lib.Log
         /// </summary>
         /// <param name="color">The color: 30-37.</param>
         /// <param name="style">The style: 0-7.</param>
-        /// <param name="background">The background color: 40-47.</param>
+        /// <param name="background">The background color: 40-47, or 0 for none (the terminal's background stays).</param>
         public static string CreateFontCode(int color = 0, int style = 0, int background = 0)
         {
             if (color == 0 && style == 0 && background == 0)
@@ -130,6 +130,8 @@ namespace DrDotNet.Lib.Log
                 color = Modulo8(color) + 30;
             if (style < 0 || style > 7)
                 style = Modulo8(style);
+            if (background == 0)
+                return string.Format(CultureInfo.InvariantCulture, "{0}[{1};{2}m", Esc, style, color);
             if (background < 40 || background > 47)
                 background = Modulo8(background) + 40;
 

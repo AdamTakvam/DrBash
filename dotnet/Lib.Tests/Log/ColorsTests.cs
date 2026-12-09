@@ -97,10 +97,12 @@ namespace DrDotNet.Lib.Tests.Log
         [Theory]
         [InlineData(31, 1, 40, "1;31;40")]
         [InlineData(37, 7, 47, "7;37;47")]
-        [InlineData(31, 0, 0, "0;31;40")] // A background of 0 is out of range: it becomes 40.
+        [InlineData(31, 0, 0, "0;31")] // A background of 0 means none (it was 40, a black background: findvideo p).
+        [InlineData(33, 4, 0, "4;33")]
         [InlineData(5, 0, 41, "0;35;41")]
         [InlineData(31, -1, 41, "7;31;41")]
-        [InlineData(31, 9, 0, "1;31;40")] // Fixed bug: Bash corrected only the first value out of range (1;31;0).
+        [InlineData(31, 9, 1, "1;31;41")] // Fixed bug: Bash corrected only the first value out of range (1;31;1).
+        [InlineData(31, 9, 0, "1;31")]
         public void CreateFontCode_CorrectsValuesOutOfRange(int color, int style, int background, string expected)
         {
             Assert.Equal(E + "[" + expected + "m", Colors.CreateFontCode(color, style, background));
