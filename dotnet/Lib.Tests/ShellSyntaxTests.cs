@@ -240,5 +240,46 @@ namespace DrDotNet.Lib.Tests
         {
             Assert.Equal(expected, ShellSyntax.IsName(name));
         }
+
+        // -------------------- SplitWords --------------------
+
+        // Expected values: Bash eval "indices=($line)" with HOME=/home/u and set -f, as findvideo.sh reads its parameters.
+        [Theory]
+        [InlineData("1 2 3", new[] { "1", "2", "3" })]
+        [InlineData("'a  b' c", new[] { "a  b", "c" })]
+        [InlineData("\"q\\\"r\" a\\ b", new[] { "q\"r", "a b" })]
+        [InlineData("\\\\\\\\myserver\\\\Videos\\\\", new[] { "\\\\myserver\\Videos\\" })]
+        [InlineData("$HOME/x ~/y", new[] { "/home/u/x", "/home/u/y" })]
+        [InlineData("'' x", new[] { "", "x" })]
+        [InlineData("\"$HOME\"", new[] { "/home/u" })]
+        [InlineData("  lead  trail  ", new[] { "lead", "trail" })]
+        [InlineData("", new string[0])]
+        [InlineData("*.mp4", new[] { "*.mp4" })]
+        public void SplitWords_AsBashEval(string line, string[] expected)
+        {
+            var errors = new List<string>();
+            Assert.Equal(expected, ShellSyntax.SplitWords(line, Lookup, errors));
+            Assert.Empty(errors);
+        }
+
+        [Theory]
+        [InlineData("it's")]
+        [InlineData("a; b")]
+        [InlineData("a | b")]
+        [InlineData("$(ls)")]
+        [InlineData("a)")]
+        public void SplitWords_Unsupported_IsAnError(string line)
+        {
+            var errors = new List<string>();
+            Assert.Null(ShellSyntax.SplitWords(line, Lookup, errors));
+            Assert.Single(errors);
+        }
+
+        [Fact]
+        public void SplitWords_QuoteReadsBack()
+        {
+            foreach (string value in new[] { "a b", "it's", "x\ty", "$HOME", "\"q\"", "" })
+                Assert.Equal(new[] { value, "z" }, ShellSyntax.SplitWords(ShellSyntax.Quote(value) + " z", Lookup, new List<string>()));
+        }
     }
 }

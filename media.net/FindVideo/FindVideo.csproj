@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- findvideo.net: the port of media.shd/findvideo.sh. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DrMedia.FindVideo</RootNamespace>
+    <AssemblyName>findvideo.net</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\DrMedia.Lib.csproj" />
+    <ProjectReference Include="..\..\dotnet\Lib\DrDotNet.Lib.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DrMedia.FindVideo.Tests" />
+  </ItemGroup>
+</Project>

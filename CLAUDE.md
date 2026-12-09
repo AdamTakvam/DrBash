@@ -118,6 +118,7 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
    media-props, playlist). Next: step 3: config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
    (FormatFilename, resolution names, properties display), `media.lib/playlist.sh`, input (EditorLine, history, EditFilename).
 3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
+   Done 2026-12-09 (not committed yet), with its tests (step 4 for the program). See "findvideo port" below.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
 5. build.sh / install.sh: publish it and link it as `findvideo.net` (full edition only). Add a README, and update the main README.
 
@@ -134,6 +135,40 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - The full table is indented by 8 spaces, as in Bash (there it comes from the source indentation of the LogTable lines).
 - For step 3 (findvideo): `LogColor LGREEN "$(FormatFilename "$file") deleted"` runs after the file is deleted, so
   FormatFilename gives nothing and the message is " deleted". Format the name before the delete in the port.
+
+### findvideo port (`media.net/FindVideo/FindVideo.cs`, assembly `findvideo.net`, namespace `DrMedia.FindVideo`)
+- The Bash globals are fields; `x` shows and sets them by their Bash names in `declare -p` format (it does not create
+  variables). Test hooks (internal): HasSudo, CanSudo, CanRun. `FindVideo.Tests/Expected/` holds findvideo.sh output for
+  the files in `FindVideoTests.CreateFiles` (searches, a whole interactive session with piped input, -h, the prompt help).
+- Search: `find -type f | grep -Ei "^.*/[^/]*${FormatRegex}[^/]*$"` with ExtendedRegex; hidden files yes, symlinks no.
+  Sort as glibc `sort` in en_US (`SortCompare`: culture compare with IgnoreSymbols, ties by the full compare): checked.
+- Prompt parameters: `ShellSyntax.SplitWords` (as `eval`: quotes, backslashes, $NAME, ~; no commands or globs).
+- p/o: ffprobe; FormatMediaProperties gives the text that is colored as one block (as Bash).
+- Bash bugs fixed (each has a test): a filter that left nothing hung the program (no prompt, busy loop); AddSearchTerm
+  used a substring test ("ar" was not added after "narnia"); the history got the terms without spaces (`printf "%q"`);
+  piped output stayed interactive (IsInteractive bug, see below: the port uses "stdout is redirected"); delete messages
+  lost the name, and the y/n answer had no line break; Ctrl+D at the prompt looped; p with a bad index used an empty
+  name (or result 0 for text); the first p file was compared with duration 0 (italics); p durations over an hour had
+  only minutes (mediainfo text), now real seconds; p sizes are exact bytes (the owner); GetURL with a bad DRB_MEDIA_MAP
+  gave an empty line; `a` without PATH used the shell variable $DRB_MEDIA_REPO (now MediaConfig.Repo); "Searching  in"
+  (two spaces); `-dfoo` set MEDIA_ROOT to "-dfoo" (now an invalid-parameter warning); help example 6 showed single
+  backslashes (Log halved them; the port shows what to type); `tabs 4` wrote codes into pipes (now only on a terminal).
+- Kept as in Bash: the first p group is an empty group when the first duration is over 2 s (a blank line, and red is
+  skipped, so the first color is green); `refreshResults` is never cleared (every redisplay searches again, so r refreshes);
+  the help mentions `--version`, which is not an option (a warning); EditorLine writes its line break in quiet mode too.
+- Small differences: e (edit) writes a blank line before each file (EditorLine), Bash one blank line for all; prompts
+  (delete, overwrite, w) go to stderr (Input.ReadChar); the n command says that it is not implemented.
+- RadLine writes a space after the prompt: ConsoleTerminal removes one trailing space (tested in a pty).
+- Decided by the owner (2026-12-09), fixed in findvideo.sh and the port:
+  (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
+  (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).
+      Else DRB_MEDIA_REPOSEARCH true or unset: DRB_MEDIA_REPO; if it is unset or does not exist: `Warning: ...` and the
+      current folder. Else (false): the current folder. Before, the repository was searched unless -d was given, and -d=.
+      gave the repository. "Unset" means DRB_MEDIA_REPO itself (environment or media-scripts.conf), not ConfigGet: its
+      default ~/Videos is not a configured repository (in Bash the default is the literal text, never a folder; in C# it
+      is expanded and may exist). The help says "true or unset" and describes the fallback.
+  (c) "Unsufficient permissions" is now "Insufficient" (both).
+  In the port, `-dfoo` (no =) is an invalid-parameter warning; in Bash, `-d*` takes it as the path "-dfoo" (an error).
 
 ### playlist.sh port (`media.net/Lib/Playlist.cs`, class `Playlist`)
 - PLAYLIST_STRICT/TITLE/FILE/WINFILE are properties (the first three start from the environment). Files and maps are

@@ -163,6 +163,18 @@ namespace DrDotNet.Lib.Tests
         public void EditorLine_EndOfInput_GivesEmpty()
         {
             Assert.Equal(string.Empty, _input.EditorLine("p"));
+            Assert.True(_input.EndOfInput);
+        }
+
+        [Fact]
+        public void EditorLine_EmptyLine_IsNotEndOfInput()
+        {
+            _terminal.Lines.Enqueue("");
+            _terminal.Lines.Enqueue("x");
+            Assert.Equal(string.Empty, _input.EditorLine("p"));
+            Assert.False(_input.EndOfInput);
+            Assert.Equal("x", _input.EditorLine("p"));
+            Assert.False(_input.EndOfInput);
         }
 
         [Fact]

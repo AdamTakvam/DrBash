@@ -1,0 +1,4 @@
+Searching recursively in: {ROOT}/
+{ROOT}/.hidden witch.mp4
+{ROOT}/Narnia/witch's lair.mp4
+{ROOT}/The Lion, The Witch [fantasy].mp4

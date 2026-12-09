@@ -1,0 +1,3 @@
+Error: Cannot display URLs because DRB_MEDIA_MAP is not set.
+        Set it for this session with: u PATH=DRIVE_LETTER|UNC|URL
+        Or with the command: drbashctl media DRB_MEDIA_MAP PATH=DRIVE_LETTER|UNC|URL

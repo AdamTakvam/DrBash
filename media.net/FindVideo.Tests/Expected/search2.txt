@@ -1,0 +1,4 @@
+Searching recursively in: {ROOT}/
+{ROOT}/Narnia/Prince Caspian [fantasy].mp4
+{ROOT}/Narnia/sub/dawn treader [x].mkv
+{ROOT}/Narnia/witch's lair.mp4

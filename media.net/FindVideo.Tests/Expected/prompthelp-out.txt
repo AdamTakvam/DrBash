@@ -1,0 +1,62 @@
+
+[1;37m== The Prompt (interactive mode) ==[0m
+	The prompt is where you run actions against a result set.
+	Actions consist of a letter designation followed by one or more parameters as described below.
+
+[1;37mConventions:[0m
+    lower-case  Literal value.
+    UPPER-CASE  A parameter type as defined below.
+    #...        A list of search result identifiers separated by spaces (e.g. 1 2 3 4).
+    [PARAM]     PARAM is optional.
+    'quotes'    Any value containing spaces must be quoted.
+
+[1;37mActions:[0m
+    a [PATH]                           Create an archive of the result set at location PATH.
+                                       PATH must be an absolute POSIX path on the server. If no directory exists at that location, one will be created.
+                                       If not specified, defaults to $DRB_MEDIA_REPO\<search terms>
+    d #...                             Delete the file(s). Prompts for confirmation on each one.
+                                       Note: Will attempt to use trashcan (script) then the trash (command) before resorting to /bin/rm.
+    e                                  Edit all dem sumbitches!
+    e #...                             Edit the name of one or more files.
+    f PATTERN                          Filter the current results to only those also matching PATTERN.
+                                       (It's the same behavior as if you had specified an additional term in the original query.)
+    l                                  Create a Windows Media Player compatible playlist (.m3u8) from your search results.
+                                       The playlist title will be your search query and it will fail if you have no configured share mapping.
+    l TITLE                            Create a playlist from your search results named TITLE.
+                                       Playlist creation will fail if you haven't already configured at least one drive mapping.
+    l TITLE PATH=DRIVE_LETTER|UNC|URL  Create a playlist from your search results named TITLE using the specified drive mapping.
+    l ?                                Get more help using the playlist feature.
+    n                                  Apply file normalization rules (media-fixtitle) to all files in result set.
+    n #...                             Apply file normalization rules to the specified files.
+                                       If you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge
+    o                                  Same as 'p' but only show the files grouped by runtime
+    p                                  Show media properties for all search results ordered and color-grouped by runtime.
+    p #...                             Get media properties. Specify one or more file indices (e.g. p 1 2 3). Results ordered and color-grouped by runtime.
+    r                                  Refresh/Redisplay the list of matches.
+    s PATTERN                          Initiate a new title search using PATTERN.
+    u                                  Toggle between file and URL style output.
+    u PATH=DRIVE_LETTER|UNC|URL        Set a path mapping for this session (equates a path on the server with something you can access from a client) and show URL style output.
+    w                                  Reset permissions for all files in search directory
+
+[1;37mParameter Types:[0m
+    PATTERN       Any extended regular expression(s) that matches any part of the desired file name,
+                  or a quoted set of words to look for exactly as given,
+                  or an unquoted set of words to look for in any order anywhere in the filename (logical AND).
+                  Note: PATTERN is case-insensitive.
+                  Note: A leading ^ matches the start of the file name.
+                  Note: A trailing $ matches the end of the title, just before the [tags].
+    TITLE         What you want to call the playlist [default: your search terms].
+    PATH          An absolute (i.e. starts with a /) directory location (from the server's perspective) [default: Samba config tags].
+    DRIVE_LETTER  The letter of a mapped network drive containing the media (from the client's perspective).
+    UNC           The Windows SMB path to a network share containing the media. Remember to double-up your backslashes (see example below).
+    URL           The http(s):// style path to the media.
+
+[1;37mExamples:[0m
+	1. To get the properties of the fourth search result: [1;32mp 4[0m
+	2. To filter the results to include only those that also include the word 'bunny': [1;32mf bunny[0m
+	3. To start a new search for just the first 2 Matrix movies (quotes matter!): [1;32ms "Matrix [12]"[0m
+	4. To generate a playlist from the current matches: [1;32ml "My Playlist" /share/videos/=Z[0m
+	5. To generate a playlist from the current matches: [1;32ml "My Playlist" /share/videos/=https://myserver/videos/[0m
+	6. To generate a playlist from the current matches: [1;32ml "My Playlist" /share/videos/=\\\\myserver\\Videos\\[0m
+	7. To copy the current matches into a new directory: [1;32ma /share/videos/Narnia[0m
+

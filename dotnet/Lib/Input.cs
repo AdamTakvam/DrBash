@@ -72,10 +72,13 @@ namespace DrDotNet.Lib
             if (Console.IsInputRedirected || Console.IsErrorRedirected)
                 return ReadLine(prompt);
 
+            // RadLine writes a space after the prompt; the prompts (as for read -p) end with their own space.
+            string shown = prompt.EndsWith(" ", StringComparison.Ordinal) ? prompt.Substring(0, prompt.Length - 1) : prompt;
+
             // RadLine's Prompt and Text are init properties: the only reason why this project uses C# 9.
             var editor = new LineEditor(_console)
             {
-                Prompt = new LineEditorPrompt(Markup.Escape(prompt), string.Empty),
+                Prompt = new LineEditorPrompt(Markup.Escape(shown), string.Empty),
                 Text = text,
             };
             editor.KeyBindings.Add<PreviousHistoryCommand>(ConsoleKey.UpArrow, (ConsoleModifiers?)null);
@@ -151,6 +154,9 @@ namespace DrDotNet.Lib
         /// <summary>The prompt when a function is given an empty one. Empty means "> ". Bash: $PROMPT.</summary>
         public string DefaultPrompt { get; set; } = string.Empty;
 
+        /// <summary>True if the last <see cref="EditorLine"/> found the end of the input (Ctrl+D, or the end of a pipe).</summary>
+        public bool EndOfInput { get; private set; }
+
         /// <summary>The private history, oldest first.</summary>
         public IReadOnlyList<string> History => _history;
 
@@ -181,12 +187,15 @@ namespace DrDotNet.Lib
         /// </summary>
         /// <param name="prompt">The prompt. Empty: <see cref="DefaultPrompt"/>, or "> ".</param>
         /// <param name="text">The text that the user starts with.</param>
-        /// <returns>The line. Empty at the end of the input (Bash: read fails and the variable is empty).</returns>
+        /// <returns>The line. Empty at the end of the input (Bash: read fails and the variable is empty); then
+        /// <see cref="EndOfInput"/> is true.</returns>
         public string EditorLine(string? prompt, string? text = null)
         {
             _log.Output.Write("\n");
             _log.Output.Flush();
-            string input = _terminal.EditLine(GetPrompt(prompt), text ?? string.Empty, _history) ?? string.Empty;
+            string? line = _terminal.EditLine(GetPrompt(prompt), text ?? string.Empty, _history);
+            EndOfInput = line == null;
+            string input = line ?? string.Empty;
             PushHistory(input);
             return input;
         }

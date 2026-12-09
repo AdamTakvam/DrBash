@@ -1,0 +1,16 @@
+r
+f lion
+x SEARCHTERMS
+s matrix
+f scifi
+x SEARCHTERMS
+x searchSubs
+f '1 ['
+r
+s 'matrix [12]'
+u
+u {ROOT}/=https://myserver/videos/
+u
+u
+x displayURLs
+q

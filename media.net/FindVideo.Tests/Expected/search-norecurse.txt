@@ -1,0 +1,17 @@
+Searching  in: {ROOT}/
+{ROOT}/10 a.mp4
+{ROOT}/9 a.mp4
+{ROOT}/a b c.mp4
+{ROOT}/a.b.mp4
+{ROOT}/ab.mp4
+{ROOT}/Apple.mp4
+{ROOT}/apple pie.mp4
+{ROOT}/apple-pie.mp4
+{ROOT}/applepie.mp4
+{ROOT}/Apple pie.mp4
+{ROOT}/éclair a.mp4
+{ROOT}/.hidden witch.mp4
+{ROOT}/The Lion, The Witch [fantasy].mp4
+{ROOT}/_under.mp4
+{ROOT}/zebra.mp4
+{ROOT}/Zed a.mp4

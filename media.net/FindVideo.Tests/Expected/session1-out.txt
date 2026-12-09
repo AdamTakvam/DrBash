@@ -1,0 +1,70 @@
+Searching recursively in: {ROOT}/
+[1;37m
+Matches:[0m
+0) .hidden witch.mp4
+1) [1;34mNarnia[0m/witch's lair.mp4
+2) The Lion, The Witch [fantasy].mp4
+
+[1;37m
+Matches:[0m
+0) .hidden witch.mp4
+1) [1;34mNarnia[0m/witch's lair.mp4
+2) The Lion, The Witch [fantasy].mp4
+
+Performed incremental filter and am left with 1 matches.
+[1;37m
+Matches:[0m
+0) The Lion, The Witch [fantasy].mp4
+
+declare -a SEARCHTERMS=([0]="witch" [1]="lion")
+
+[1;37m
+Matches:[0m
+0) [1;34mother[0m/Matrix 1 [scifi].mp4
+1) [1;34mother[0m/Matrix 2 [scifi].mp4
+2) [1;34mother[0m/matrix 3.mp4
+
+Performed incremental filter and am left with 2 matches.
+[1;37m
+Matches:[0m
+0) [1;34mother[0m/Matrix 1 [scifi].mp4
+1) [1;34mother[0m/Matrix 2 [scifi].mp4
+
+declare -a SEARCHTERMS=([0]="matrix" [1]="scifi")
+
+declare -i searchSubs="1"
+
+Performed incremental filter and am left with 1 matches.
+[1;37m
+Matches:[0m
+0) [1;34mother[0m/Matrix 1 [scifi].mp4
+
+Performed incremental filter and am left with 1 matches.
+[1;37m
+Matches:[0m
+0) [1;34mother[0m/Matrix 1 [scifi].mp4
+
+[1;37m
+Matches:[0m
+0) [1;34mother[0m/Matrix 1 [scifi].mp4
+1) [1;34mother[0m/Matrix 2 [scifi].mp4
+
+
+Drive mapping saved for this session.
+[1;37m
+Matches:[0m
+0) https://myserver/videos/other/Matrix 1 [scifi].mp4
+1) https://myserver/videos/other/Matrix 2 [scifi].mp4
+
+[1;37m
+Matches:[0m
+0) [1;34mother[0m/Matrix 1 [scifi].mp4
+1) [1;34mother[0m/Matrix 2 [scifi].mp4
+
+[1;37m
+Matches:[0m
+0) https://myserver/videos/other/Matrix 1 [scifi].mp4
+1) https://myserver/videos/other/Matrix 2 [scifi].mp4
+
+declare -i displayURLs="1"
+

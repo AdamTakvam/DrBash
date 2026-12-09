@@ -1,0 +1,2 @@
+Searching recursively in: {ROOT}/
+[0;31mError: No matches found for case-insensitive search term(s): "scifi]$"[0m

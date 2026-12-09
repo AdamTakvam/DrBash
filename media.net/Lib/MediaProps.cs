@@ -169,12 +169,24 @@ namespace DrMedia.Lib
         /// <param name="label">Written as "label) " before the name, if not empty. Bash: $3.</param>
         public void DisplayMediaProperties(MediaInfo info, bool compact = false, string? label = null)
         {
+            foreach (string line in FormatMediaProperties(info, compact, label).Split('\n'))
+                _log.Log(line);
+        }
+
+        /// <summary>
+        /// Gives the text that <see cref="DisplayMediaProperties"/> writes, with a line break between the lines and none at
+        /// the end. Bash: $(DisplayMediaProperties ...).
+        /// </summary>
+        /// <param name="info">The properties of the file.</param>
+        /// <param name="compact">One line for the properties.</param>
+        /// <param name="label">Written as "label) " before the name, if not empty.</param>
+        /// <returns>The text.</returns>
+        public string FormatMediaProperties(MediaInfo info, bool compact = false, string? label = null)
+        {
             if (info == null)
                 throw new ArgumentNullException(nameof(info));
 
-            string nameLine = string.IsNullOrEmpty(label) ? string.Empty : label + ") ";
-            _log.Log(nameLine + FormatFilename(info.Path, false));
-
+            string nameLine = (string.IsNullOrEmpty(label) ? string.Empty : label + ") ") + FormatFilename(info.Path, false);
             string s = Files.GetDisplayFileSize(info.SizeBytes);
             string d = FormatDuration(info.DurationSeconds);
             VideoStreamInfo? video = info.Video;
@@ -184,18 +196,18 @@ namespace DrMedia.Lib
                 string w = video == null ? string.Empty : video.Width.ToString(CultureInfo.InvariantCulture);
                 string h = video == null ? string.Empty : video.Height.ToString(CultureInfo.InvariantCulture);
                 string rez = video == null ? string.Empty : GetResolution(video.Width, video.Height);
-                _log.Log("\t" + s + " | " + d + " | " + w + " x " + h + " (" + rez + ")");
+                return nameLine + "\n\t" + s + " | " + d + " | " + w + " x " + h + " (" + rez + ")";
             }
-            else
-            {
-                string h = video == null ? string.Empty : FormatPixels(video.Height);
-                string w = video == null ? string.Empty : FormatPixels(video.Width);
-                // Bash indents the table by 8: its first column is empty in the first row and the 6 spaces of indentation
-                // of the source lines in the others, and column -t adds 2.
-                string table = Logger.FormatTable("Size\t" + s + "\nDuration\t" + d + "\nHeight\t" + h + "\nWidth\t" + w);
-                foreach (string row in table.Split('\n'))
-                    _log.Log(TableIndent + row);
-            }
+
+            // Bash indents the table by 8: its first column is empty in the first row and the 6 spaces of indentation
+            // of the source lines in the others, and column -t adds 2.
+            string hText = video == null ? string.Empty : FormatPixels(video.Height);
+            string wText = video == null ? string.Empty : FormatPixels(video.Width);
+            string table = Logger.FormatTable("Size\t" + s + "\nDuration\t" + d + "\nHeight\t" + hText + "\nWidth\t" + wText);
+            var text = new System.Text.StringBuilder(nameLine);
+            foreach (string row in table.Split('\n'))
+                text.Append('\n').Append(TableIndent).Append(row);
+            return text.ToString();
         }
 
         /// <summary>

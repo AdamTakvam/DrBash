@@ -1,0 +1,3 @@
+Searching recursively in: {ROOT}/
+{ROOT}/other/Matrix 1 [scifi].mp4
+{ROOT}/other/Matrix 2 [scifi].mp4

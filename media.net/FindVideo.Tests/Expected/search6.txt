@@ -1,0 +1,2 @@
+Searching recursively in: {ROOT}/
+{ROOT}/other/Matrix 1 [scifi].mp4

@@ -117,6 +117,45 @@ namespace DrDotNet.Lib
             return result;
         }
 
+        /// <summary>
+        /// Splits a line into words as Bash eval does, with quote removal and expansion (see the remarks of the class).
+        /// For example, findvideo reads the parameters of a command with it.
+        /// </summary>
+        /// <param name="text">The line.</param>
+        /// <param name="lookup">Gives the value of a variable for $NAME, or null if it is not set. HOME is used for ~/.</param>
+        /// <param name="errors">Gets a message if the line cannot be read.</param>
+        /// <returns>The words, or null if there is an error.</returns>
+        public static IReadOnlyList<string>? SplitWords(string text, Func<string, string?> lookup, IList<string> errors)
+        {
+            if (text == null)
+                throw new ArgumentNullException(nameof(text));
+            if (lookup == null)
+                throw new ArgumentNullException(nameof(lookup));
+            if (errors == null)
+                throw new ArgumentNullException(nameof(errors));
+
+            var reader = new Reader(text, lookup);
+            var words = new List<string>();
+            try
+            {
+                while (true)
+                {
+                    reader.SkipBlanks(newlines: false);
+                    if (reader.AtEnd)
+                        break;
+                    if (reader.AtEndOfStatement())
+                        throw new FormatException("commands after ; or a line break are not supported");
+                    words.Add(reader.ReadWord(inArray: false));
+                }
+            }
+            catch (FormatException ex)
+            {
+                errors.Add(ex.Message);
+                return null;
+            }
+            return words;
+        }
+
         /// <summary>Quotes a value so that Bash, and <see cref="ParseAssignments"/>, read it back exactly.</summary>
         /// <param name="value">The value.</param>
         /// <returns>The value as it is if it has only safe characters, $'...' if it has control characters, or else '...'.</returns>

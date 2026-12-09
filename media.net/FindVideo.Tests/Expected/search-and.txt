@@ -1,0 +1,4 @@
+Searching recursively in: {ROOT}/
+Performed incremental filter and am left with 2 matches.
+{ROOT}/other/Matrix 1 [scifi].mp4
+{ROOT}/other/Matrix 2 [scifi].mp4

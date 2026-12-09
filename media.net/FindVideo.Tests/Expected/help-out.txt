@@ -1,0 +1,52 @@
+Finds all video files in the current directory tree that match the supplied regular expression.
+Additional actions are available in interactive mode (default if output not redirected).
+This command plays nice with output redirection. So don't be afraid to redirect the output.
+
+[1;37mUsage:[0m  findvideo.net [FLAGS] [OPTIONS] PATTERN...
+        findvideo.net --version
+        findvideo.net -h
+
+[1;37mFLAGS:[0m
+    -f   Display the full path to media files in search results.
+    -F   Do not display the path to the media directory in search results. (default)
+    -h   Display this help text.
+    -i   Run in interactive mode (default).
+    -I   Do not run in interactive mode (just print results and exit).
+    -r   Search in subdirectories (default).
+    -R   Do not search subdirectories.
+    -v   Verbose output
+    -vv  Debug mode (implies -v)
+    -q   Quiet: Suppresses all output (overrides -v and -vv)
+
+[1;37mOPTIONS:[0m
+  -d=PATH  The directory in which to conduct the search (default = {CWD}).
+
+[1;37mRequired Parameters:[0m
+    PATTERN       Any extended regular expression(s) that matches any part of the desired file name,
+                  or a quoted set of words to look for exactly as given,
+                  or an unquoted set of words to look for in any order anywhere in the filename (logical AND).
+                  Note: PATTERN is case-insensitive.
+                  Note: A leading ^ matches the start of the file name.
+                  Note: A trailing $ matches the end of the title, just before the [tags].
+
+[1;37mEnvironment Variables:[0m
+    DRB_MEDIA_REPOSEARCH  true or unset = Always search the configured repository directory regardless of where the command is invoked.
+                          false = Search in the current directory.
+                          If DRB_MEDIA_REPO is not set or does not exist, the current directory is searched (with a warning).
+                          Note: The -d flag will override this setting.
+    DRB_MEDIA_REPO        The path to the repository, if DRB_MEDIA_REPOSEARCH=true
+    DRB_MEDIA_PLAYLISTS   The path to a writeable directory where playlists will be saved.
+
+[1;37mNotes:[0m
+    1.  If you have sudo privileges, then all file operations will be executed as root.
+          When this is the case, the message "Running with elevated privileges" is displayed in green.
+          If this behavior is not desired, then run this script as a less privileged user.
+    2.  If the output of this script is redirected anywhere (e.g findvideo.net > media.txt) or if you source this script from another, 
+          then interactive mode is disabled even if you specify the -i command-line option. 
+          The output format is also stripped down for easy piping. You're welcome!
+
+[1;37mCommand Examples:[0m
+	Searches that will find "The Chronicles of Narnia: The Lion, The Witch, And The Wardrobe.mp4":
+	* findvideo.net ".*narnia.*witch.*wardrobe"
+	* findvideo.net "the lion"
+	* findvideo.net narnia wardrobe witch

@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="FindVideo/FindVideo.csproj" />
+  <Project Path="FindVideo.Tests/DrMedia.FindVideo.Tests.csproj" />
   <Project Path="Lib/DrMedia.Lib.csproj" />
   <Project Path="Lib.Tests/DrMedia.Lib.Tests.csproj" />
   <Project Path="VideoDeduper/VideoDeduper.csproj" />

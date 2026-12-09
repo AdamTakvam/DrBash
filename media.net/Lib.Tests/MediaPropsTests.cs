@@ -338,6 +338,20 @@ namespace DrMedia.Lib.Tests
         }
 
         [Fact]
+        public void FormatMediaProperties_IsWhatDisplayWrites()
+        {
+            string file = MakeFile("sub/a.mp4");
+            MediaInfo info = Info(file, 42393, 303.4, 1920, 1080);
+            foreach (bool compact in new[] { true, false })
+            {
+                _out.GetStringBuilder().Clear();
+                _props.DisplayMediaProperties(info, compact, "4");
+                Assert.Equal(_out.ToString(), _props.FormatMediaProperties(info, compact, "4") + "\n");
+            }
+            Assert.Equal("4) sub/a.mp4\n\t41 KB | 5 min 3 s | 1920 x 1080 (1080p)", _props.FormatMediaProperties(info, true, "4"));
+        }
+
+        [Fact]
         public void DisplayMediaProperties_Quiet_WritesNothing()
         {
             string file = MakeFile("a.mp4");
