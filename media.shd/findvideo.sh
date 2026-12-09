@@ -37,12 +37,8 @@ PrintHelp() {
   LogHeader "OPTIONS:"
   LogTable "\t-d=PATH\tThe directory in which to conduct the search (default = $PWD)."
   Log
-  Log "$(Header "PATTERN")\tAny extended regular expression(s) that matches any part of the desired file name,"
-  Log "\t\tor a quoted set of words to look for exactly as given,"
-  Log "\t\tor an unquoted set of words to look for in any order anywhere in the filename (logical AND)."
-  Log "\t\tNote: PATTERN is case-insensitive."
-  Log "\t\tNote: A leading ^ matches the start of the file name."
-  Log "\t\tNote: A trailing $ matches the end of the title, just before the [tags]."
+  LogHeader "Required Parameters:"
+  DisplayPatternHelp
   Log
   LogHeader "Environment Variables:"
   LogTable "\tDRB_MEDIA_REPOSEARCH\ttrue = Always search the configured repository directory regardless of where the command is invoked.
@@ -64,7 +60,6 @@ PrintHelp() {
   Log "\t* $APPNAME \".*narnia.*witch.*wardrobe\""
   Log "\t* $APPNAME \"the lion\""
   Log "\t* $APPNAME narnia wardrobe witch"
-  DisplayPromptHelp
 }
 
 DisplayPromptHelp() {
@@ -99,8 +94,7 @@ DisplayPromptHelp() {
   \tl ?\tGet more help using the playlist feature.
   \tn\tApply file normalization rules (media-fixtitle) to all files in result set.
   \tn #...\tApply file normalization rules to the specified files.
-  \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo,
-  \t\t  exit this program and run: mediamerge
+  \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge
   \to\tSame as 'p' but only show the files grouped by runtime
   \tp\tShow media properties for all search results ordered and color-grouped by runtime.
   \tp #...\tGet media properties. Specify one or more file indices (e.g. p 1 2 3). Results in the order you specified, no color.
@@ -111,8 +105,8 @@ DisplayPromptHelp() {
   \tw\tReset permissions for all files in search directory"
   Log
   LogHeader "Parameter Types:"
-  LogTable "\tPATTERN\tHas the same meaning as given in the main command help page (or just above if you're already there).
-  \tTITLE\tWhat you want to call the playlist [default: your search terms].
+  DisplayPatternHelp
+  LogTable "\tTITLE\tWhat you want to call the playlist [default: your search terms].
   \tPATH\tAn absolute (i.e. starts with a /) directory location (from the server's perspective) [default: Samba config tags].
   \tDRIVE_LETTER\tThe letter of a mapped network drive containing the media (from the client's perspective).
   \tUNC\tThe Windows SMB path to a network share containing the media. Remember to double-up your backslashes (see example below).
@@ -127,6 +121,16 @@ DisplayPromptHelp() {
   Log "\t6. To generate a playlist from the current matches: $(ColorText LGREEN 'l "My Playlist" /share/videos/=\\\\\myserver\\Videos\\')"
   Log "\t7. To copy the current matches into a new directory: $(ColorText LGREEN 'a /share/videos/Narnia')"
   Log
+}
+
+DisplayPatternHelp() 
+{
+  LogTable "\tPATTERN     \tAny extended regular expression(s) that matches any part of the desired file name,
+  \t\tor a quoted set of words to look for exactly as given,
+  \t\tor an unquoted set of words to look for in any order anywhere in the filename (logical AND).
+  \t\tNote: PATTERN is case-insensitive.
+  \t\tNote: A leading ^ matches the start of the file name.
+  \t\tNote: A trailing $ matches the end of the title, just before the [tags]."
 }
 
 # Meet: The Globals...
