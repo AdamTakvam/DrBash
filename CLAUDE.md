@@ -104,12 +104,26 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 ### Plan
 1. Move code to the layout above. Make `dotnet/Lib` and `media.net/Lib` projects, and put the shared .NET libraries in place.
    Done 2026-12-06, with logging.sh ported (`dotnet/Lib/Log/`, see "logging.sh port" below).
-2. Port the dependencies (status 2026-12-09: config, media-config, logging, cli, general, run, files, help and input are
-   done. Next: media-props.sh, then playlist.sh): config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
+2. Port the dependencies (status 2026-12-09: config, media-config, logging, cli, general, run, files, help, input and
+   media-props are done. Next: playlist.sh): config (`lib/config.sh`, `media.lib/media-config.sh`), logging and colors, `media.lib/media-props.sh`
    (FormatFilename, resolution names, properties display), `media.lib/playlist.sh`, input (EditorLine, history, EditFilename).
 3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
 5. build.sh / install.sh: publish it and link it as `findvideo.net` (full edition only). Add a README, and update the main README.
+
+### media-props.sh port (`media.net/Lib/MediaProps.cs`, class `MediaProps`)
+- ffprobe (`IMediaProber`, DrMedia.Lib.Video) replaces exiftool (GetResolution) and mediainfo (the text that findvideo passes
+  to DisplayMediaProperties). `FormatDuration` writes durations as mediainfo does (checked against mediainfo on Debian:
+  two largest units, rounded down; "45 s 120 ms", "1 min 59 s", "1 h 0 min", "300 ms"). Heights and widths: "1,080 pixels".
+  GetResolution runs `Require ffmpeg` (Bash: libimage-exiftool-perl). `_GetResolution` is the overload `GetResolution(w, h)`.
+- MEDIA_ROOT and DISPLAY_FULL_PATH are properties (`MediaRoot` starts as MediaConfig.Repo, as when the Bash file loads).
+  FormatFilename returns an empty string where Bash returned 99 or 1.
+- Bash bugs fixed: DisplayMediaProperties read the caller's `$file` (dynamic scope; now `MediaInfo.Path`); the duration had
+  a space in front (`Duration   45 s`, `6 KB |  45 s`); FormatFilename removed MEDIA_ROOT as a regex anywhere in the name
+  (now only a prefix); the verbose `Resolution:` message gave height x width.
+- The full table is indented by 8 spaces, as in Bash (there it comes from the source indentation of the LogTable lines).
+- For step 3 (findvideo): `LogColor LGREEN "$(FormatFilename "$file") deleted"` runs after the file is deleted, so
+  FormatFilename gives nothing and the message is " deleted". Format the name before the delete in the port.
 
 ### logging.sh port (`dotnet/Lib/Log/`, namespace `DrDotNet.Lib.Log`)
 - `Logger` (instance: Output, Error, journal, Columns; the Bash globals QUIET/VERBOSE/DEBUG are properties), `LogFormat`, `Colors`.
