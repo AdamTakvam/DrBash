@@ -41,8 +41,9 @@ PrintHelp() {
   DisplayPatternHelp
   Log
   LogHeader "Environment Variables:"
-  LogTable "\tDRB_MEDIA_REPOSEARCH\ttrue = Always search the configured repository directory regardless of where the command is invoked.
-  \t\t0 or unset = Search in the current directory.
+  LogTable "\tDRB_MEDIA_REPOSEARCH\ttrue or unset = Always search the configured repository directory regardless of where the command is invoked.
+  \t\tfalse = Search in the current directory.
+  \t\tIf DRB_MEDIA_REPO is not set or does not exist, the current directory is searched (with a warning).
   \t\tNote: The -d flag will override this setting.
   \tDRB_MEDIA_REPO\tThe path to the repository, if DRB_MEDIA_REPOSEARCH=true
   \tDRB_MEDIA_PLAYLISTS\tThe path to a writeable directory where playlists will be saved."
@@ -97,7 +98,7 @@ DisplayPromptHelp() {
   \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge
   \to\tSame as 'p' but only show the files grouped by runtime
   \tp\tShow media properties for all search results ordered and color-grouped by runtime.
-  \tp #...\tGet media properties. Specify one or more file indices (e.g. p 1 2 3). Results in the order you specified, no color.
+  \tp #...\tGet media properties. Specify one or more file indices (e.g. p 1 2 3). Results ordered and color-grouped by runtime.
   \tr\tRefresh/Redisplay the list of matches.
   \ts PATTERN\tInitiate a new title search using PATTERN.
   \tu\tToggle between file and URL style output.
@@ -723,7 +724,7 @@ DeleteFile() {
     LogError "$file does not exist!"
     return 1
   elif [[ $runParam == -u ]] && [[ ! -w "$(dirname "$file")" ]]; then
-    LogError "Unsufficient permissions to delete $file"
+    LogError "Insufficient permissions to delete $file"
     return 2
   fi
 
@@ -845,6 +846,8 @@ ParseCLI() {
   declare -g SEARCHTERMS=
   
   shopt -s extglob
+
+  local mediaRootParam=''     # -d=PATH: overrides the repository and DRB_MEDIA_REPOSEARCH
   
   for p in "$@"; do
     case "$p" in
@@ -864,7 +867,7 @@ ParseCLI() {
       -R)
         searchSubs=0 ;;
       -d*)
-        MEDIA_ROOT="${p#*=}" ;;
+        mediaRootParam="${p#*=}" ;;
       $(LogParamsCase) ) ;;
       -*)
         Log "Warning: Invalid parameter: $p" ;;
@@ -882,9 +885,27 @@ ParseCLI() {
     PushHistory "s $_shellParams"
   fi
 
-  if ConfigGet_MEDIA_REPOSEARCH && [ -d "$(ConfigGet_MEDIA_REPO)" ] && [ "$MEDIA_ROOT" == '.' ]; then
-    MEDIA_ROOT="$(ConfigGet_MEDIA_REPO)"
-  elif [ "$MEDIA_ROOT" == '.' ]; then
+  # The search folder: -d=PATH (it must exist), else the repository if DRB_MEDIA_REPOSEARCH is true (if it exists),
+  #   else the current directory
+  if [[ -n "$mediaRootParam" ]]; then
+    if [[ ! -d "$mediaRootParam" ]]; then
+      LogError "The search folder does not exist: $mediaRootParam"
+      exit 1
+    fi
+    MEDIA_ROOT="$mediaRootParam"
+    [ "$MEDIA_ROOT" == '.' ] && MEDIA_ROOT="$PWD"
+  elif ConfigGet_MEDIA_REPOSEARCH; then       # Unset counts as true (the default)
+    # DRB_MEDIA_REPO itself, not ConfigGet: its default (~/Videos) is not a configured repository
+    if [[ -z "$DRB_MEDIA_REPO" ]]; then
+      Log "Warning: DRB_MEDIA_REPO is not set. Searching the current directory."
+      MEDIA_ROOT="$PWD"
+    elif [[ ! -d "$DRB_MEDIA_REPO" ]]; then
+      Log "Warning: The media repository (DRB_MEDIA_REPO) does not exist: $DRB_MEDIA_REPO. Searching the current directory."
+      MEDIA_ROOT="$PWD"
+    else
+      MEDIA_ROOT="$DRB_MEDIA_REPO"
+    fi
+  else
     MEDIA_ROOT="$PWD"
   fi
 
