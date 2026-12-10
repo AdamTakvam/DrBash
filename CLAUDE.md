@@ -121,6 +121,10 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
    Done 2026-12-09 (not committed yet), with its tests (step 4 for the program). See "findvideo port" below.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
 5. build.sh / install.sh: publish it and link it as `findvideo.net` (full edition only). Add a README, and update the main README.
+   Done 2026-12-09: build.sh publishes media.net/FindVideo (PublishProgram); install.sh InstallFindVideo copies it to
+   `$DRB_SRC/media.net/FindVideo` and runs `mkbinlink -q` (mkbinlink strips only `.sh`, so the link is `findvideo.net`);
+   VerifyInstallerIntegrity checks it. Tested: `./build.sh full`, and InstallFindVideo with sudo stubbed and scratch
+   DRB_SRC/DRB_BIN. A real `./install full` was not run. README: `media.net/FindVideo/README.md`.
 
 ### media-props.sh port (`media.net/Lib/MediaProps.cs`, class `MediaProps`)
 - ffprobe (`IMediaProber`, DrMedia.Lib.Video) replaces exiftool (GetResolution) and mediainfo (the text that findvideo passes

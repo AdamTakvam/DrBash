@@ -167,7 +167,7 @@ HasDotnetRuntime() {
   return 1
 }
 
-# The media module includes VideoDeduper (media-dedupe), which needs the .NET 10 runtime and ffmpeg.
+# The media module includes VideoDeduper (media-dedupe) and findvideo.net, which need the .NET 10 runtime and ffmpeg.
 # The runtime comes from the distribution's packages if they have it, or else from the Microsoft package repository.
 InstallMediaRequirements() {
   if ! command -v apt-get >/dev/null; then
@@ -237,6 +237,18 @@ InstallVideoDeduper() {
   "$DRB_SRC/mkbinlink" -q "$dir/media-dedupe"
 }
 
+# Copies the compiled findvideo.net and links it as findvideo.net. Run from the build directory.
+InstallFindVideo() {
+  local dir="${DRB_SRC%/}/media.net/FindVideo"
+
+  sudo rm -rf "$dir"
+  sudo mkdir -p "$dir"
+  sudo cp -r media.net/FindVideo/. "$dir/"
+
+  # -q replaces an earlier link without a prompt.
+  "$DRB_SRC/mkbinlink" -q "$dir/findvideo.net"
+}
+
 InstallManpages() {
   local MAN_REPO="/usr/local/share/man/man1"
   sudo mkdir -p "$MAN_REPO"
@@ -247,7 +259,7 @@ InstallManpages() {
 VerifyInstallerIntegrity() {
   case "${edition,,}" in     # edition is "Full" or "Lite"
     full) 
-      [[ -d full && -x full/media.net/VideoDeduper/media-dedupe ]] || InstallCorrupted ;;
+      [[ -d full && -x full/media.net/VideoDeduper/media-dedupe && -x full/media.net/FindVideo/findvideo.net ]] || InstallCorrupted ;;
     lite) 
       [[ -d lite ]] || InstallCorrupted ;;
     *)
@@ -305,6 +317,7 @@ DoInstall() {
 
   "$DRB_SRC/mkbinlink"
   FullInstall && InstallVideoDeduper
+  FullInstall && InstallFindVideo
 
   InstallManpages
 

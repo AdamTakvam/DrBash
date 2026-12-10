@@ -122,7 +122,7 @@ Status:
 * Ingest: Complete / Stable
 * Deduping: Experimental (now handled by VideoDeduper, a C# tool installed as `media-dedupe` with the full edition. See `media.net/VideoDeduper/README.md`.)
 * Indexing: In Development
-* Search: Primitive / Stable
+* Search: Primitive / Stable (`findvideo`. Its C# port is installed as `findvideo.net` with the full edition. See `media.net/FindVideo/README.md`.)
 
 ## net.shd/
 A set of utilities for wresting control of your network when you have far too many network adapters.
@@ -291,6 +291,13 @@ bash media.lib/test.media.sh
 ```
 
 Heads up: media-fixtags will install exiftool if you don't have it.
+
+The C# code has xUnit tests, which CI also runs. With the .NET 10 SDK:
+
+```
+dotnet test dotnet/Lib.Tests/DrDotNet.Lib.Tests.csproj
+dotnet test media.net/DrMedia.slnx
+```
 
 The shared assertion helpers (`AssertEqual`, `AssertFail`, etc.) live in `lib/test.sh`.
 There needs to be more of that sort of thing going on...

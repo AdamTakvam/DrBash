@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Compiles a .NET program into a folder of the build directory, without debug files and documentation.
+# $1 = the project file, $2 = the output folder
+PublishProgram() {
+  dotnet publish "$1" --configuration Release \
+    --runtime linux-x64 --self-contained false --output "$2" --verbosity quiet
+  rm -f "$2"/*.pdb "$2"/*.xml
+}
+
 # Replaces the .NET source in a build directory with the compiled programs.
 # $1 = the build directory (for example ../build/full)
 PublishDotnet() {
   local build_dir="$1"
-  local out="$build_dir/media.net/VideoDeduper"
 
   # The .NET SDK is necessary to build. dotnet.env.sh finds an SDK in ~/.dotnet.
   if ! command -v dotnet >/dev/null; then
@@ -13,13 +20,14 @@ PublishDotnet() {
   fi
 
   rm -rf "$build_dir/media.net"
-  dotnet publish media.net/VideoDeduper/VideoDeduper.csproj --configuration Release \
-    --runtime linux-x64 --self-contained false --output "$out" --verbosity quiet
 
+  PublishProgram media.net/VideoDeduper/VideoDeduper.csproj "$build_dir/media.net/VideoDeduper"
   # mkbinlink names the link after the file, so the program file gets the command name.
   # The program finds VideoDeduper.dll by the name that is inside the program file.
-  mv "$out/VideoDeduper" "$out/media-dedupe"
-  rm -f "$out"/*.pdb "$out"/*.xml
+  mv "$build_dir/media.net/VideoDeduper/VideoDeduper" "$build_dir/media.net/VideoDeduper/media-dedupe"
+
+  # The program file already has the command name: findvideo.net (findvideo.sh stays findvideo).
+  PublishProgram media.net/FindVideo/FindVideo.csproj "$build_dir/media.net/FindVideo"
 }
 
 
