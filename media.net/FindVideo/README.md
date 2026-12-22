@@ -31,12 +31,15 @@ commands and the output are the same as those of `findvideo`, except for the bug
 
 ## Install
 
-findvideo.net is part of the media module of Dr. Bash. The full edition installs it:
+findvideo.net is part of the media module of Dr. Bash. The installer installs it if you say yes to
+the media module:
 
-- `build.sh full` compiles it (the .NET 10 SDK is necessary), and puts only the compiled program in
-  the package.
-- `install.sh full` installs the .NET 10 runtime and ffmpeg if they are missing, copies the program
-  to `$DRB_SRC/media.net/FindVideo`, and links it as `findvideo.net` with `mkbinlink`.
+- `media.net/findvideo.net` is a link to the program (`FindVideo/bin/Release/net10.0/findvideo.net`).
+- `build.sh package` compiles it (the .NET 10 SDK is necessary) into that folder, and puts only the
+  compiled program in the package.
+- `install.sh` installs the .NET 10 runtime if it is missing and copies `media.net` to `$DRB_MEDIA_NET`.
+  `mkbinlink` then links `findvideo.net` in `$DRB_BIN`, with the name of the link in `media.net`.
+- `install-dev.sh` (for developers) compiles it in the repository, and links it in the same way.
 
 The program uses the Dr. Bash settings: `~/.DrBash/global.conf` and `~/.DrBash/media-scripts.conf`
 (DRB_MEDIA_REPO, DRB_MEDIA_REPOSEARCH, DRB_MEDIA_COMPACT, DRB_MEDIA_MAP and the others).

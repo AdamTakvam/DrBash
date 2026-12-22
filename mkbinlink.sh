@@ -24,8 +24,14 @@ PrintHelp()
 #  Log "\t\t\tLink files named <name>-latest will be linked as <name>-dev"
 #  Log "\t\t\tLink files named <name>-stable will be linked as <name>"
   Log
+  Log "\t\t\tWith no FILE, the .NET programs are linked too: each link at the top of DRB_SRC_NET and DRB_MEDIA_NET that"
+  Log "\t\t\tpoints into a bin directory (the Release build, else the Debug build). Existing links are replaced."
+  Log "\t\t\tThe media scripts and programs are linked only if DRB_EDITION is Full."
+  Log
   Log "Environment Variables:"
   Log "\tDRB_SRC\tUser scripts directory (default: /usr/local)"
+  Log "\tDRB_SRC_NET\t.NET programs directory"
+  Log "\tDRB_MEDIA_NET\t.NET programs directory of the media module"
   Log "\tDRB_BIN\tUser binaries directory (default: /usr/local/bin)"
   Log
 }
@@ -117,12 +123,28 @@ LinkScript()
     Run -r chmod +x "$libFile"
   fi
 
+  CreateLink "$libFile" "$linkFile"
+}
+
+# Create symlink $2 -> $1. In "do them all" mode ($overwrite), an earlier link is replaced without a prompt.
+# + $1 = the file to link to (fully-qualified)
+# + $2 = the link file (fully-qualified)
+# - Return Values:
+# 0 = Link created successfully.
+# 1 = The link was not created.
+# 3 = The user kept the file that was there.
+# 10 = The user skipped the link (interactive mode).
+CreateLink()
+{
+  local libFile="$1" linkFile="$2"
   local -l choice
 
-  if [ -f "$linkFile" ]; then
+  if [ -L "$linkFile" ] && [ $overwrite ]; then
+    LogVerbose "Replacing the link $linkFile"
+  elif [ -e "$linkFile" ] || [ -L "$linkFile" ]; then
     Log -n "The link $linkFile already exists. Do you want to overrwrite it [Y/n] (10s)? "
     [ $QUIET ] || read -N 1 -t 10 choice; echo
-    [ "$choice" == 'n' ] && return 3 || Run -r rm "$linkFile"
+    [ "$choice" == 'n' ] && return 3
   fi
   
   if [ ! $QUIET ] && [ $interactive ]; then
@@ -134,7 +156,7 @@ LinkScript()
     esac
   fi
 
-  Run -r /usr/bin/ln -s "$libFile" "$linkFile"
+  Run -r /usr/bin/ln -sfn "$libFile" "$linkFile"
 
   if [ -f "$linkFile" ]; then
     Log "Link created: $linkFile -> $libFile"
@@ -143,6 +165,40 @@ LinkScript()
     LogError "Failed to create link $linkFile -> $libFile"
     return 1
   fi
+}
+
+# Create symlink in binDir to a .NET program.
+# Each .NET program has a link at the top of its .NET directory, for example
+# media.net/media-dedupe -> VideoDeduper/bin/Release/net10.0/VideoDeduper. The link in binDir has the same name.
+# The program comes from the Release build. If there is no Release build, it comes from the Debug build.
+# + $1 = the link at the top of the .NET directory
+# - Return Values:
+# 0 = Link created successfully, or $1 is not a link to a program in a bin directory (ignored).
+# 2 = The program does not exist (not built).
+# Other? = See return codes for CreateLink.
+LinkDotnetApp()
+{
+  local appLink="$1"
+  local target="$(readlink "$appLink")"
+
+  if [[ "/$target" != */bin/* ]]; then
+    LogDebug "Ignoring $appLink: it does not point into a bin directory"
+    return 0
+  fi
+
+  local appFile="$target"
+  [[ "$appFile" == /* ]] || appFile="$(dirname "$appLink")/$target"
+
+  if [ ! -f "$appFile" ] && [[ "$appFile" == */bin/Release/* ]]; then
+    appFile="${appFile/\/bin\/Release\//\/bin\/Debug\/}"
+  fi
+
+  if [ ! -x "$appFile" ]; then
+    LogError "The program for $appLink does not exist (build it first): $appFile"
+    return 2
+  fi
+
+  CreateLink "$(realpath "$appFile")" "$binDir/$(basename "$appLink")"
 }
 
 ParseCLI "$@"
@@ -162,17 +218,28 @@ if [ -z "$scriptFile" ]; then
   [ "${nextstep,,}" == 'h' ] && { PrintHelp; exit 0; }
   [ "${nextstep,,}" == 'q' ] && { exit 0; }
   
-  # Make a backup of $binDir
-  Run -r rm -rf "$binDir.bak"
-  Run -r mv "$binDir" "$binDir.bak"
-  Run -r mkdir "$binDir"
+  overwrite=1
+
+  # The media module is installed only if DRB_EDITION is Full.
+  [[ "$DRB_EDITION" == "Full" ]] && mediaModule=1
 
   declare -a srcDirs
   IFS=$'\n' srcDirs=($(find "$srcDir/" -maxdepth 1 -type d -name "*.shd"))
 
   for dir in "${srcDirs[@]}"; do
+    [[ "$(basename "$dir")" == media.shd ]] && [ ! $mediaModule ] && continue
     for script in $(find "$dir/" -maxdepth 1 -executable -type f); do
       LinkScript "$script"
+    done
+  done
+
+  declare -a netDirs=("$DRB_SRC_NET")
+  [ $mediaModule ] && netDirs+=("$DRB_MEDIA_NET")
+
+  for dir in "${netDirs[@]}"; do
+    [ -d "$dir" ] || continue
+    for appLink in $(find "$dir/" -maxdepth 1 -type l); do
+      LinkDotnetApp "$appLink"
     done
   done
 else

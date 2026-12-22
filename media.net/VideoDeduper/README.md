@@ -20,16 +20,17 @@ Decision: Not a duplicate
 
 ## Install
 
-VideoDeduper is part of the media module of Dr. Bash. The full edition installs it as the
-`media-dedupe` command:
+VideoDeduper is part of the media module of Dr. Bash. The installer installs it as the
+`media-dedupe` command if you say yes to the media module:
 
-- `build.sh full` compiles VideoDeduper (the .NET 10 SDK is necessary), and puts only the compiled
-  program in the package.
-- `install.sh full` installs the .NET 10 runtime and ffmpeg if they are missing. It installs from the
-  distribution's packages, or else from the Microsoft package repository. It then copies the
-  program to `$DRB_SRC/media.net/VideoDeduper` and links it as `media-dedupe` with `mkbinlink`.
-  A new installation keeps your `appsettings.json`, and puts the new default settings in
-  `appsettings.json.default`.
+- `media.net/media-dedupe` is a link to the program (`VideoDeduper/bin/Release/net10.0/VideoDeduper`).
+- `build.sh package` compiles VideoDeduper (the .NET 10 SDK is necessary) into that folder, and puts
+  only the compiled program in the package.
+- `install.sh` installs the .NET 10 runtime if it is missing. It installs from the distribution's
+  packages, or else from the Microsoft package repository. It then copies `media.net` to
+  `$DRB_MEDIA_NET`, and `mkbinlink` links `media-dedupe` in `$DRB_BIN`.
+- `install-dev.sh` (for developers) compiles it in the repository, and links it in the same way.
+- A new installation replaces `appsettings.json`: save your settings before you install again.
 
 ## Build and test
 

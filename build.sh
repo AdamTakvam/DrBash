@@ -9,25 +9,31 @@ PublishProgram() {
   rm -f "$2"/*.pdb "$2"/*.xml
 }
 
-# Replaces the .NET source in a build directory with the compiled programs.
-# $1 = the build directory (for example ../build/full)
+# Replaces the .NET programs' source in a build directory with the compiled programs.
+# Each program has a link at the top of its .NET directory (for example media.net/media-dedupe ->
+# VideoDeduper/bin/Release/net10.0/VideoDeduper). The program is published into the folder that the link points to,
+# so the link works in the installed copy too. mkbinlink then links it in DRB_BIN.
+# $1 = the build directory (for example ../build/DrBash)
 PublishDotnet() {
   local build_dir="$1"
 
-  # The .NET SDK is necessary to build. dotnet.env.sh finds an SDK in ~/.dotnet.
-  if ! command -v dotnet >/dev/null; then
-    source dotnet/dotnet.env.sh
-  fi
+  # The .NET 10 SDK is necessary to build.
+  dotnet/dotnet-apt.sh sdk || exit 1
 
+  # The media module has only programs: its libraries and tests are not part of the release.
   rm -rf "$build_dir/media.net"
+  mkdir -p "$build_dir/media.net"
 
-  PublishProgram media.net/VideoDeduper/VideoDeduper.csproj "$build_dir/media.net/VideoDeduper"
-  # mkbinlink names the link after the file, so the program file gets the command name.
-  # The program finds VideoDeduper.dll by the name that is inside the program file.
-  mv "$build_dir/media.net/VideoDeduper/VideoDeduper" "$build_dir/media.net/VideoDeduper/media-dedupe"
-
-  # The program file already has the command name: findvideo.net (findvideo.sh stays findvideo).
-  PublishProgram media.net/FindVideo/FindVideo.csproj "$build_dir/media.net/FindVideo"
+  local dir link target
+  for dir in dotnet media.net; do
+    for link in "$dir"/*; do
+      [[ -L "$link" ]] || continue
+      target="$(readlink "$link")"
+      [[ "/$target" == */bin/* ]] || continue
+      PublishProgram "$dir/${target%%/*}"/*.csproj "$build_dir/$dir/$(dirname "$target")"
+      cp -P "$link" "$build_dir/$dir/"
+    done
+  done
 }
 
 
@@ -36,34 +42,24 @@ BuildTarget() {
     clean)
       rm -rf ../build
       ;;
-    full)
-      rm -rf ../build/full
-      mkdir -p ../build/full
-      cp -r * ../build/full
-      rm -f ../build/full/CLAUDE.md      # Notes for Claude, not part of the release
-      PublishDotnet ../build/full
-      chmod +x ../build/full/install.sh
-      (cd ../build && tar czf DrBash-full.tar.gz full/)
-      rm -rf ../build/full
-      echo "Full build created at ../build/DrBash-full.tar.gz"
-      ;;
-    lite)
-      rm -rf ../build/lite
-      mkdir -p ../build/lite
-      cp -r * ../build/lite
-      rm -f ../build/lite/CLAUDE.md
-      rm -rf ../build/lite/media.shd ../build/lite/media.net
-      chmod +x ../build/lite/install.sh
-      (cd ../build && tar czf DrBash-lite.tar.gz lite/)
-      rm -rf ../build/lite
-      echo "Lite build created at ../build/DrBash-lite.tar.gz"
+    package)
+      rm -rf ../build/DrBash
+      mkdir -p ../build/DrBash
+      cp -r * ../build/DrBash
+      rm -f ../build/DrBash/CLAUDE.md ../build/DrBash/AGENTS.md    # Notes for Claude and Codex, not part of the release
+      rm -f ../build/DrBash/install.log                              # The log of install-dev.sh
+      PublishDotnet ../build/DrBash
+      chmod +x ../build/DrBash/install.sh
+      (cd ../build && tar czf DrBash.tar.gz DrBash/)
+      rm -rf ../build/DrBash
+      echo "Package created at ../build/DrBash.tar.gz"
       ;;
     install)
       chmod +x ./install
       ./install
       ;;
     *)
-      echo "Usage: $0 [clean|all|full|lite|install]"
+      echo "Usage: $0 [clean|all|package|install]"
       exit 1
       ;;
   esac
@@ -71,8 +67,7 @@ BuildTarget() {
 
 if [ "${1,,}" == 'all' ]; then
   BuildTarget clean
-  BuildTarget lite
-  BuildTarget full
+  BuildTarget package
 else
   BuildTarget "$1"
 fi
