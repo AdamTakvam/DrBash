@@ -21,16 +21,16 @@ Help() {
   \tglobal [KEY]\tIf KEY is omitted, then the global configuration file is opened in your default text editor.
   \t\tIf KEY is specified, the the value of that key is displayed.
   \tglobal KEY VALUE\tSets KEY to VALUE in the global configuration.
-  .\b
+
   \t\t--- Media Module ---
-  .\b
+
   \tmedia\tSettings that are specific to the apps in the 'media' module.
   \tmedia [KEY]\tIf KEY is omitted, then the media configuration file is opened in your default text editor.
   \t\tIf KEY is specified, the the value of that key is displayed.
   \tmedia KEY VALUE\tSets KEY to VALUE in the media module configuration.
-  .\b
+
   \t\t--- Media Module: Rule Sets ---
-  .\b
+
   \tupper [VALUE]\tWords that will be in all caps. (e.g. HD). Must be defined in capitals exactly as they should appear.
   \tlower [VALUE]\tWords that will never be capitalized (e.g. at). Must be defined in lower-case exactly as they should appear.
   \tfile-delete [EXPR]\tAll filenames that match EXPR will be marked for deletion (all such files must be approved before final deletion).

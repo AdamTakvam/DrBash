@@ -238,6 +238,13 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   Log with a color and an empty message did not end the color; LogUnderline and LogTableLiteral ignored quiet mode;
   ColorText's invalid-color branch and GetColorCode's error check were dead code (`[ $? ]` is always true).
 - Expected Bash output for PrintColorHelp and ShowAllFontStyles is in `dotnet/Lib.Tests/Log/Expected/`.
+- 2026-12-22 (the owner): Bash `FormatTable` (LogTable) no longer uses `column -t`. It word-wraps the last cell of each row
+  to the terminal width (continuation lines indented to that cell, plus a hanging indent past leading spaces and a list
+  marker: `- `, `* `, `+ `, `1. `, `1) `), color codes do not count toward widths, and blank lines (also lines of only
+  spaces and tabs) are kept as empty lines (drbashctl.sh no longer needs its `\b` rows; help.sh PrintHelp no longer
+  passes a trailing empty row). Ported to C# (`Logger.FormatTable(text, width)`; the width is `Columns`, 0 for 80 as
+  tput cols gives without a terminal). The help files in `Expected/` were updated with the difference between Bash
+  captures with the old and the new logging.sh (COLUMNS=80), so the port differences in them stay.
 
 ### Bash plumbing that is not ported (the owner decided 2026-12-06)
 - `lib/arrays.sh`, `lib/string.sh`, `lib/datatypes.sh` and the `=` loader of `lib/cli.sh` are not ported: .NET has them.

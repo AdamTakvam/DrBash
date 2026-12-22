@@ -44,13 +44,20 @@ namespace DrDotNet.Lib.Log
 
         private static readonly Regex AnsiSequence = new Regex(@"\u001b\[[0-9;?]*[A-Za-z]", RegexOptions.CultureInvariant);
 
+        // Bash: FormatTable. Leading spaces and a list marker, for the hanging indent of a wrapped cell.
+        private static readonly Regex ListMarker = new Regex(@"^ *(([-*+]|[0-9]+[.)]) +)?", RegexOptions.CultureInvariant);
+
+        // Bash: FormatTable. The width without a terminal (tput cols), and the narrowest that a wrapped cell gets.
+        private const int DefaultTableWidth = 80;
+        private const int MinimumWrapWidth = 20;
+
         private readonly IJournal? _journal;
 
         /// <summary>Creates a logger.</summary>
         /// <param name="output">The standard output.</param>
         /// <param name="error">The standard error.</param>
         /// <param name="journal">The system journal, or null for none.</param>
-        /// <param name="columns">The width of the terminal, for the messages that are aligned on the right. 0 for no alignment.</param>
+        /// <param name="columns">The width of the terminal, for the messages that are aligned on the right (0 for no alignment) and for tables (0 for 80).</param>
         public Logger(TextWriter output, TextWriter error, IJournal? journal = null, int columns = 0)
         {
             Output = output ?? throw new ArgumentNullException(nameof(output));
@@ -75,7 +82,7 @@ namespace DrDotNet.Lib.Log
         /// <summary>The standard error.</summary>
         public TextWriter Error { get; }
 
-        /// <summary>The width of the terminal, for the messages that are aligned on the right. Bash: COLUMNS.</summary>
+        /// <summary>The width of the terminal, for the messages that are aligned on the right and for tables. Bash: COLUMNS.</summary>
         public int Columns { get; set; }
 
         /// <summary>True if there is no output to <see cref="Output"/>. Bash: QUIET.</summary>
@@ -319,47 +326,62 @@ namespace DrDotNet.Lib.Log
         }
 
         /// <summary>
-        /// Formats tab-separated text as a table, as "column -t -s $'\t'" does. Bash: FormatTable.
-        /// Each column is as wide as its widest value plus two spaces. The last column is not filled.
-        /// Lines that are empty or have only spaces and tabs are removed. Color sequences do not count in the width.
+        /// Formats tab-separated text as a table. Bash: FormatTable.
+        /// Columns are separated by two spaces; each column is as wide as its widest cell, not counting the last cell of a row.
+        /// The last cell of each row is word-wrapped to <paramref name="width"/>, and its continuation lines start where that
+        /// cell started, plus a hanging indent past leading spaces and a list marker ("- ", "* ", "+ ", "1. ", "1) ").
+        /// A word longer than the line gets a line of its own. Color sequences do not count in the width.
+        /// A line that is empty or has only white space is an empty row.
         /// </summary>
         /// <param name="text">The text. A tab separates the columns, and a line break separates the rows.</param>
+        /// <param name="width">The width of the terminal. 0 or less for 80 (Bash: tput cols without a terminal).</param>
         /// <returns>The rows of the table, with a line break between them and no line break at the end.</returns>
-        public static string FormatTable(string text)
+        public static string FormatTable(string text, int width = 0)
         {
             if (text == null)
                 throw new ArgumentNullException(nameof(text));
+            int total = width > 0 ? width : DefaultTableWidth;
 
             var rows = new List<string[]>();
             foreach (string line in text.Split('\n'))
-            {
-                if (line.Trim(' ', '\t').Length > 0)
-                    rows.Add(line.Split('\t'));
-            }
+                rows.Add(string.IsNullOrWhiteSpace(line) ? new string[0] : SplitTrailing(line, '\t'));
 
-            int columns = 0;
-            foreach (string[] row in rows)
-                columns = Math.Max(columns, row.Length);
-
-            var widths = new int[columns];
+            var widths = new List<int>();
             foreach (string[] row in rows)
             {
-                for (int i = 0; i < row.Length; i++)
+                for (int i = 0; i < row.Length - 1; i++)
+                {
+                    if (widths.Count <= i)
+                        widths.Add(0);
                     widths[i] = Math.Max(widths[i], DisplayWidth(row[i]));
+                }
             }
 
             var table = new StringBuilder();
-            foreach (string[] row in rows)
+            for (int r = 0; r < rows.Count; r++)
             {
-                if (table.Length > 0)
+                if (r > 0)
                     table.Append('\n');
-                for (int i = 0; i < columns; i++)
+                string[] row = rows[r];
+                if (row.Length == 0)
+                    continue;
+
+                int indent = 0;
+                for (int i = 0; i < row.Length - 1; i++)
                 {
-                    string cell = i < row.Length ? row[i] : string.Empty;
-                    table.Append(cell);
-                    if (i < columns - 1)
-                        table.Append(' ', widths[i] - DisplayWidth(cell) + 2);
+                    table.Append(row[i]).Append(' ', widths[i] - DisplayWidth(row[i]) + 2);
+                    indent += widths[i] + 2;
                 }
+
+                string last = row[row.Length - 1];
+                int lineWidth = Math.Max(total - indent, MinimumWrapWidth);
+                int hang = ListMarker.Match(AnsiSequence.Replace(last, string.Empty)).Length;
+                if (hang > lineWidth / 2)
+                    hang = 0;
+                List<string> lines = WrapWords(last, lineWidth, hang);
+                table.Append(lines[0]);
+                for (int i = 1; i < lines.Count; i++)
+                    table.Append('\n').Append(' ', indent + hang).Append(lines[i]);
             }
             return table.ToString();
         }
@@ -618,6 +640,50 @@ namespace DrDotNet.Lib.Log
             return new StringInfo(AnsiSequence.Replace(text, string.Empty)).LengthInTextElements;
         }
 
+        // Bash: mapfile -d SEPARATOR: a separator at the end does not start another value.
+        private static string[] SplitTrailing(string text, char separator)
+        {
+            string[] values = text.Split(separator);
+            if (values.Length > 1 && values[values.Length - 1].Length == 0)
+                Array.Resize(ref values, values.Length - 1);
+            return values;
+        }
+
+        // Word-wraps text at single spaces (runs of spaces stay inside a line). Lines after the first are hang characters
+        // shorter, and spaces at a line break are dropped. A word longer than the line gets a line of its own.
+        private static List<string> WrapWords(string text, int width, int hang)
+        {
+            var lines = new List<string>();
+            var line = new StringBuilder();
+            int lineLength = 0;
+            bool have = false;
+            foreach (string word in SplitTrailing(text, ' '))
+            {
+                int wordLength = DisplayWidth(word);
+                if (have && lineLength + 1 + wordLength <= width - (lines.Count > 0 ? hang : 0))
+                {
+                    line.Append(' ').Append(word);
+                    lineLength += 1 + wordLength;
+                    continue;
+                }
+                if (have)
+                {
+                    lines.Add(line.ToString().TrimEnd(' '));
+                    have = false;
+                }
+                if (word.Length == 0 && lines.Count > 0)
+                    continue;
+                line.Clear().Append(word);
+                lineLength = wordLength;
+                have = true;
+            }
+            if (have)
+                lines.Add(line.ToString());
+            if (lines.Count == 0)
+                lines.Add(string.Empty);
+            return lines;
+        }
+
         // Bash: the message part of Log. The color is not added to an empty message, because the color would not end.
         private static string Decorate(string message, string? color, string? title, string? stack)
         {
@@ -649,12 +715,10 @@ namespace DrDotNet.Lib.Log
                 writer.Write(message);
         }
 
-        private static void WriteTable(TextWriter writer, string message)
+        // Bash: Log "$@" | FormatTable. Log ends the text with a line break, so an empty text is one empty row.
+        private void WriteTable(TextWriter writer, string message)
         {
-            string table = FormatTable(message);
-            if (table.Length == 0)
-                return;
-            foreach (string row in table.Split('\n'))
+            foreach (string row in FormatTable(message, Columns).Split('\n'))
                 writer.WriteLine(row);
         }
 

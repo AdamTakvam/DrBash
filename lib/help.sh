@@ -28,8 +28,8 @@ PrintHelp() {
   fi
   Log "$(Header "FLAGS:")\t(Optional)"
   LogTable "$(LogParamsHelp)
-  \t-h\tPrint this help screen.
-  $HelpFlags\n"
+  \t-h\tPrint this help screen.${HelpFlags:+
+  $HelpFlags}"
   if [ $HelpParams ]; then 
     LogHeader "INPUT 1:"
     Log "\t\tLong description."

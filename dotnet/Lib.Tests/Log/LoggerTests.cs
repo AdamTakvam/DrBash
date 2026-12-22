@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using Xunit;
@@ -265,20 +266,31 @@ namespace DrDotNet.Lib.Tests.Log
         }
 
         [Fact]
-        public void LogTable_EmptyText_WritesNothing()
+        public void LogTable_EmptyText_WritesAnEmptyLine()
         {
+            // Bash: Log "" writes a line break, and FormatTable keeps the empty line.
             _log.LogTable("");
-            Assert.Equal(string.Empty, Out);
+            Assert.Equal("\n", Out);
         }
 
         [Fact]
-        public void FormatTable_MatchesColumnT()
+        public void LogTable_WrapsToTheColumns()
         {
-            // The expected text is the output of: column -t -s $'\t' (util-linux 2.41).
+            _log.Columns = 20;
+            _log.LogTable("ab\tone two three four five six seven");
+            Assert.Equal("ab  one two three four\n    five six seven\n", Out);
+        }
+
+        [Fact]
+        public void FormatTable_AlignsTheColumns()
+        {
+            // As column -t: two spaces between columns, empty cells keep their place.
+            // A row's last cell is not filled and does not count in the widths.
             Assert.Equal(
                 "a             bb    c\n" +
                 "              Code  Color\n" +
-                "longer value  x     \n" +
+                "longer value  x\n" +
+                "\n" +
                 "z                   y",
                 Logger.FormatTable("a\tbb\tc\n\tCode\tColor\nlonger value\tx\n\nz\t\ty"));
         }
@@ -289,23 +301,98 @@ namespace DrDotNet.Lib.Tests.Log
             Assert.Equal(
                 White + "Usage:" + None + "  x  desc\n" +
                 "        A  B\n" +
-                "ab      c  ",
+                "ab      c",
                 Logger.FormatTable(White + "Usage:" + None + "\tx\tdesc\n  \tA\tB\nab\tc"));
             Assert.Equal("é   x\nab  y", Logger.FormatTable("é\tx\nab\ty"));
         }
 
         [Fact]
-        public void FormatTable_EmptyText_GivesAnEmptyString()
+        public void FormatTable_EmptyText_GivesEmptyRows()
         {
             Assert.Equal(string.Empty, Logger.FormatTable(""));
-            Assert.Equal(string.Empty, Logger.FormatTable("\n\n"));
+            Assert.Equal("\n\n", Logger.FormatTable("\n\n"));
         }
 
         [Fact]
-        public void FormatTable_BlankRows_AreRemoved()
+        public void FormatTable_BlankRows_AreEmptyLines()
         {
-            // column -t removes a row with only spaces and tabs, and the row does not count in the widths.
-            Assert.Equal("  x\n  y", Logger.FormatTable("\tx\n\ty\n  \n \t \n"));
+            // A row of only spaces and tabs is an empty line, and it does not count in the widths.
+            Assert.Equal("  x\n\n\n  y", Logger.FormatTable("\tx\n  \n \t \n\ty"));
+        }
+
+        [Fact]
+        public void FormatTable_TrailingTab_DoesNotStartACell()
+        {
+            // Bash: mapfile -d $'\t'. "longer\t" has one cell, its last, so it does not count in the widths.
+            Assert.Equal("a  b\nlonger", Logger.FormatTable("a\tb\nlonger\t"));
+        }
+
+        [Fact]
+        public void FormatTable_WrapsTheLastCellAtWords()
+        {
+            Assert.Equal(
+                "-f  Display the full\n" +
+                "    path to media files.\n" +
+                "-h  Help.",
+                Logger.FormatTable("-f\tDisplay the full path to media files.\n-h\tHelp.", 21));
+        }
+
+        [Fact]
+        public void FormatTable_WrapsAShortRowFromWhereItsLastCellStarts()
+        {
+            Assert.Equal(
+                "a       b  c\n" +
+                "Usage:  one two three four\n" +
+                "        five six",
+                Logger.FormatTable("a\tb\tc\nUsage:\tone two three four five six", 28));
+        }
+
+        [Fact]
+        public void FormatTable_NoWidth_Wraps80()
+        {
+            string words = string.Join(" ", Enumerable.Repeat("word", 20));
+            Assert.Equal(
+                "x  " + string.Join(" ", Enumerable.Repeat("word", 15)) + "\n" +
+                "   " + string.Join(" ", Enumerable.Repeat("word", 5)),
+                Logger.FormatTable("x\t" + words));
+        }
+
+        [Fact]
+        public void FormatTable_HangingIndent_PastListMarkersAndLeadingSpaces()
+        {
+            // "-h" is not a list marker: a marker needs a space after it.
+            Assert.Equal(
+                "x  - one two three four\n" +
+                "     five\n" +
+                "x  1. one two three\n" +
+                "      four five\n" +
+                "x    one two three four\n" +
+                "     five\n" +
+                "x  -h one two three\n" +
+                "   four five",
+                Logger.FormatTable(
+                    "x\t- one two three four five\nx\t1. one two three four five\nx\t  one two three four five\nx\t-h one two three four five", 23));
+        }
+
+        [Fact]
+        public void FormatTable_RunsOfSpaces_StayInALine_AndGoAtABreak()
+        {
+            Assert.Equal("x  one two three four\n   six   seven", Logger.FormatTable("x\tone two three four  six   seven", 23));
+        }
+
+        [Fact]
+        public void FormatTable_LongWord_GetsALineOfItsOwn()
+        {
+            Assert.Equal("x  a\n   abcdefghijklmnopqrstuvwxyz\n   b", Logger.FormatTable("x\ta abcdefghijklmnopqrstuvwxyz b", 10));
+        }
+
+        [Fact]
+        public void FormatTable_NarrowTerminal_WrapsAt20()
+        {
+            Assert.Equal(
+                "abcdefghij  one two three four\n" +
+                "            five six",
+                Logger.FormatTable("abcdefghij\tone two three four five six", 5));
         }
 
         [Fact]

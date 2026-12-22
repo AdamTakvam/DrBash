@@ -416,10 +416,77 @@ Bold() {
 export -f Bold
 
 # Formats your tab-delimited text into a table
+# Columns are separated by two spaces. The last cell of each row is word-wrapped to the terminal width
+# ($COLUMNS, else tput cols), and its continuation lines start where that cell started.
+# Color codes do not count toward widths. A blank line (or one of only spaces and tabs) is written as an empty line.
 # + stdin = Your complete single or multi-line text
 # - stdout = Your text now formatted into columns
 FormatTable() {
-  column -t -s $'\t'
+  local total=${COLUMNS:-$(tput cols 2>/dev/null)}
+  [[ $total =~ ^[0-9]+$ ]] || total=80
+  local colorCode=$'\e\\[[0-9;]*m'
+  local listMarker='^ *(([-*+]|[0-9]+[.)]) +)?'
+  local -a rows=() widths=() cells=() words=() wrapped=()
+  local line cell plain i n indent hang width word wordWidth cur curWidth have
+
+  # Sets plain to $1 without color codes
+  _FormatTableStrip() {
+    plain=$1
+    while [[ $plain =~ $colorCode ]]; do plain=${plain/"${BASH_REMATCH[0]}"/}; done
+  }
+
+  # Column widths: every cell except the last of its row
+  while IFS= read -r line || [ "$line" ]; do
+    [[ $line =~ ^[[:space:]]*$ ]] && line=''
+    rows+=("$line")
+    mapfile -t -d $'\t' cells < <(printf '%s' "$line")
+    for (( i = 0; i < ${#cells[@]} - 1; i++ )); do
+      _FormatTableStrip "${cells[i]}"
+      (( ${#plain} > ${widths[i]:-0} )) && widths[i]=${#plain}
+    done
+  done
+
+  for line in "${rows[@]}"; do
+    [ "$line" ] || { echo; continue; }
+    mapfile -t -d $'\t' cells < <(printf '%s' "$line")
+    n=${#cells[@]}
+    indent=0
+    for (( i = 0; i < n - 1; i++ )); do
+      _FormatTableStrip "${cells[i]}"
+      printf '%s%*s' "${cells[i]}" $(( ${widths[i]:-0} - ${#plain} + 2 )) ''
+      (( indent += ${widths[i]:-0} + 2 ))
+    done
+
+    # Word-wrap the last cell. A word longer than the width gets a line of its own.
+    # Continuation lines get a hanging indent past leading spaces and a list marker (-, *, +, 1., 1)).
+    width=$(( total - indent < 20 ? 20 : total - indent ))
+    _FormatTableStrip "${cells[n-1]}"
+    hang=0
+    [[ $plain =~ $listMarker ]] && hang=${#BASH_REMATCH[0]}
+    (( hang > width / 2 )) && hang=0
+    mapfile -t -d ' ' words < <(printf '%s' "${cells[n-1]}")
+    wrapped=() cur='' curWidth=0 have=0
+    for word in "${words[@]}"; do
+      _FormatTableStrip "$word"; wordWidth=${#plain}
+      if (( have && curWidth + 1 + wordWidth <= width - (${#wrapped[@]} ? hang : 0) )); then
+        cur+=" $word"; (( curWidth += 1 + wordWidth ))
+        continue
+      fi
+      if (( have )); then
+        wrapped+=("${cur%"${cur##*[! ]}"}"); have=0
+      fi
+      # Spaces at a line break are dropped; leading spaces on the first line are kept.
+      [[ -z $word ]] && (( ${#wrapped[@]} )) && continue
+      cur=$word; curWidth=$wordWidth; have=1
+    done
+    (( have )) && wrapped+=("$cur")
+
+    printf '%s\n' "${wrapped[0]}"
+    for (( i = 1; i < ${#wrapped[@]}; i++ )); do
+      printf '%*s%s\n' $(( indent + hang )) '' "${wrapped[i]}"
+    done
+  done
+  unset -f _FormatTableStrip
 }
 export -f FormatTable
 

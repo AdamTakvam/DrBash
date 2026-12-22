@@ -48,7 +48,7 @@ namespace DrDotNet.Lib
             if (HelpUsage.Length > 0)
                 log.Log(Logger.Header("Usage:") + " " + AppName + " [Flags] " + HelpUsage);
             log.Log(Logger.Header("FLAGS:") + "\t(Optional)");
-            log.LogTable(Logger.LogParamsHelp() + "\n  \t-h\tPrint this help screen.\n  " + HelpFlags + "\n");
+            log.LogTable(Logger.LogParamsHelp() + "\n  \t-h\tPrint this help screen." + (HelpFlags.Length > 0 ? "\n  " + HelpFlags : string.Empty));
             foreach (KeyValuePair<string, string> param in HelpParams)
             {
                 // Fixed bug: Bash checked HelpParams as a plain variable, which is empty for an associative array, and then

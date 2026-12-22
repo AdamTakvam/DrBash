@@ -324,8 +324,8 @@ namespace DrMedia.Lib.Tests
                 "audio.mp3\n" +
                 "        Size      547 KB\n" +
                 "        Duration  1 min 10 s\n" +
-                "        Height    \n" +
-                "        Width     \n",
+                "        Height\n" +
+                "        Width\n",
                 _out.ToString());
         }
 
