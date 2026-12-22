@@ -6,13 +6,9 @@ source "$DRB_MEDIA_LIB/playlist.sh"
 source "$DRB_MEDIA_LIB/media-props.sh"
 
 Require mediainfo
+RequireScript videoinfo
 
 set -f        # Disables globbing
-
-if ! CanRun videoinfo; then
-  LogError "Error: Cannot resolve dependency: videoinfo"
-  exit 1
-fi
 
 declare -r APPNAME="findvideo"
 
@@ -23,7 +19,6 @@ PrintHelp() {
   Log "This command plays nice with output redirection. So don't be afraid to redirect the output."
   Log
   LogTable "$(Header "Usage:")\t$APPNAME [FLAGS] [OPTIONS] PATTERN...
-  \t$APPNAME --version
   \t$APPNAME -h"
   Log
   LogHeader "FLAGS:"

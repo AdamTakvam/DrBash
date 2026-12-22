@@ -104,10 +104,12 @@ Run() {
 }
 
 # Ensures that the specified package is installed
+# + $1 = --die (optional) Kill the script instead of attempting to install a missing dependency.
 # + $@ = Package names
 # - Returns:  lol: If this function returns anything, everything is fine
 #            rofl: If things aren't fine, your script dies. How's that for a return code?
-# - Exit Codes  1: Package failed to install
+# - Exit Codes  0: Required dependency does not exist, but that's cool though. 
+#               1: Package failed to install
 #               2: Package does not exist in configured repos
 Require() {
   [[ -z "$1" ]] && { LogError "No package name specified!"; return 99; }
@@ -115,12 +117,11 @@ Require() {
 
   local -i retVal=1
   local -i die=0
+  [[ "$1" == '--die' ]] && { die=1; shift; }
 
   for pkg in "$@"; do
-    if [ "$pkg" == "-die" ]; then
-      die=1
-    elif [ -z "$(apt list --installed 2>/dev/null | grep ^$pkg\/)" ]; then
-      [ $die == 1 ] && { LogVerbose "$pkg not installed. Aborting..."; exit; }
+    if [ -z "$(apt list --installed 2>/dev/null | grep ^$pkg\/)" ]; then
+      [[ $die == 1 ]] && { LogVerbose "$pkg not installed. Aborting..."; exit 0; }
 
       Log "Updating packages. Please wait..."
       sudo apt update 1>/dev/null
@@ -133,16 +134,16 @@ Require() {
       fi
     fi
   done
+  return 0
 }
 export -f Require
 
+# Blind alias of Require()
 Requires() {
   Require "$@"
 }
 
 # Determines whether the Run() command will succeed if/when it is called.
-# Use this at the top of scripts to sanity check that Dr. Bash is installed correctly.
-# For any non-Dr. Bash packaged dependencies, use Require().
 #
 # Note: This function will return success if a command passed in is an alias
 #   but it does not check whether the target of the alias is valid
@@ -156,6 +157,28 @@ Requires() {
 #             1 One or more of the specified commands will not run
 CanRun() {
   _Run_FindCmd "$1" >/dev/null
+}
+
+# Ensures the the specified script(s) are in the PATH
+# Use this at the top of scripts to sanity check that Dr. Bash is installed correctly.
+# For any non-Dr. Bash packaged dependencies, use Require().
+# + $1 = script names
+# - Returns:   lol: If this function returns anything, everything is fine
+#             rofl: If things aren't fine, your script dies. How's that for a return code?
+# - Exit Codes:  1: One or more scripts were not callable
+RequireScript() {
+  for script in "$@"; do
+    if ! CanRun "$script"; then
+      LogError "Error: Cannot resolve dependency: $script"
+      exit 1
+    fi
+  done
+  return 0
+}
+
+# Blind alias of RequireScript()
+RequireScripts() {
+  RequireScript "$@"
 }
 
 # Internal: Locates the specified executable file
