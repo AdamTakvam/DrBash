@@ -120,11 +120,50 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 3. `media.net/FindVideo/` program (`findvideo.net`): options, search/filter, result list, prompt loop, all actions.
    Done 2026-12-09 (not committed yet), with its tests (step 4 for the program). See "findvideo port" below.
 4. Tests for each library and the program. Use `findvideo.sh` results on Debian as the expected results.
-5. build.sh / install.sh: publish it and link it as `findvideo.net` (full edition only). Add a README, and update the main README.
-   Done 2026-12-09: build.sh publishes media.net/FindVideo (PublishProgram); install.sh InstallFindVideo copies it to
-   `$DRB_SRC/media.net/FindVideo` and runs `mkbinlink -q` (mkbinlink strips only `.sh`, so the link is `findvideo.net`);
-   VerifyInstallerIntegrity checks it. Tested: `./build.sh full`, and InstallFindVideo with sudo stubbed and scratch
-   DRB_SRC/DRB_BIN. A real `./install full` was not run. README: `media.net/FindVideo/README.md`.
+5. build.sh / install.sh: publish it and link it as `findvideo.net`. Add a README, and update the main README.
+   Done 2026-12-09, redone 2026-12-21 (the owner rejected bespoke installers per program):
+   - Each .NET program has a link at the top of its .NET folder: `media.net/findvideo.net` ->
+     `FindVideo/bin/Release/net10.0/findvideo.net`, `media.net/media-dedupe` -> `VideoDeduper/bin/Release/net10.0/VideoDeduper`
+     (the alias only; the old `media.net/VideoDeduper/media-dedupe` link is gone). A new program must add such a link.
+   - mkbinlink (no FILE) links each such link of DRB_SRC_NET and DRB_MEDIA_NET in DRB_BIN with the same name
+     (`LinkDotnetApp`): only targets with `bin` in the path; Release, else Debug, never both. No more backup of the
+     whole bin folder: links are replaced one by one (`ln -sfn`). media.shd and DRB_MEDIA_NET only if DRB_EDITION=Full.
+   - build.sh: one target `package` (../build/DrBash.tar.gz). PublishDotnet publishes each linked program into the
+     folder its link points to, so the links work in the installed copy.
+   - install.sh: no editions (one package, one folder, always the whole thing). It asks for the media module (`-M`
+     answers no); DRB_EDITION is Full or Lite from that answer (other code reads it). `-a`/`--auto`/`-q`/`--quiet`
+     with an optional `=REPO` (the owner, 2026-12-22; replaced `-m[=REPO]`): no questions at all: media module (unless
+     -M) with REPO or ~/Videos, the ~/.bashrc.d loop added to ~/.bashrc (install-dev.sh: also installs Code). A word (`./install full`) shows
+     the help, as -h does. The media module writes `$DRB_DATA/media-scripts.conf` with every DRB_MEDIA_* default (full
+     paths: the Bash defaults keep a literal `~`); DRB_MEDIA_REPO is there, not in the environment variables file.
+     The owner's original file used `DRB_MEDIA_REPO=${DRB_MEDIA_REPO:-/path}`; the C# ShellSyntax rejects `${X:-y}`.
+   - ~/.bashrc (the owner, 2026-12-22): the DRB_* exports go in `~/.bashrc.d/drbash.sh` (rewritten by each install).
+     ShowSalutation offers to append a loop to ~/.bashrc that sources ~/.bashrc.d/* (skipped if ~/.bashrc already
+     mentions .bashrc.d; -a adds it without asking). The uninstaller never edits ~/.bashrc. Later idea, not decided:
+     move the ~/.DrBash config files to ~/.bashrc.d too.
+     InstallManpages copies NAME.N.gz from the top folder, lib/ and *.shd/ (media.shd only with media) to manN.
+   - `./install -u` (2026-12-22): removes the DRB_BIN links into DRB_SRC (or its real path), the man pages, DRB_SRC
+     (only the link for a developer installation) and ~/.bashrc.d/drbash.sh (and the folder if empty). Asks before it
+     deletes DRB_DATA (default: keep); `-up` (or -pu; purge) deletes it without asking. If ~/.bashrc has the block of
+     an earlier installer (`# Dr. Bash (added by the installer)`), it tells the user to remove it. Keeps .NET, package
+     repositories, the drbash group and /usr/local permissions.
+   - `dotnet/dotnet-apt.sh runtime|sdk` installs .NET 10 with apt (Microsoft repository if the distribution has no
+     package); install.sh uses it for the runtime (media only), install-dev.sh and build-dotnet.sh for the SDK.
+     No ffmpeg: scripts `Require` it. install.sh only runs when executed, so that install-dev.sh can source its functions.
+   - install-dev.sh (new; the owner, 2026-12-22: no git/gh, no media or repository question): always the media module
+     with DRB_MEDIA_REPO=~/Videos, the drbash group and /usr/local steps from bonus/bashrc, link /usr/local/DrBash -> the
+     repository, `dotnet-apt.sh sdk`, `build-dotnet.sh -c Release`, Code repository (asks before it installs Code),
+     mkbinlink (answers "a"), man pages, the .bashrc lines. Each step is logged with the time; all output goes to the
+     screen and to `install.log` in the repository (ignored by *.log; build.sh leaves it out of the package). Options: -h, -a[=REPO] (see install.sh).
+   - appsettings.json: an installation replaces it (the owner: settings merge later, if anybody ever installs it).
+   - Tested 2026-12-21 with scratch folders and a sudo stub (install.sh -m=, -M; install-dev.sh; mkbinlink Release/
+     Debug/missing), and 2026-12-22 (install-dev.sh steps and `-u` on scratch folders). The owner does the real test.
+   - DOTNET_ROOT: not set anywhere (the owner, 2026-12-22). dotnet.env.sh only adds ~/.dotnet/tools to the PATH;
+     dotnet-install.sh (the old ~/.dotnet route) sets it from `which dotnet`. A DOTNET_ROOT without .NET in it makes
+     the programs say "You must install .NET" (the SDK itself creates ~/.dotnet for tools and sentinel files).
+     build.sh and build-dotnet.sh run `dotnet-apt.sh sdk` (installs the SDK only if it is missing).
+   NuGet DLLs (RadLine, Spectre.Console) come with execute bits. Directory.Build.props clears the
+   execute bits of every DLL after build and publish (2026-12-19), so only the program files stay executable.
 
 ### media-props.sh port (`media.net/Lib/MediaProps.cs`, class `MediaProps`)
 - ffprobe (`IMediaProber`, DrMedia.Lib.Video) replaces exiftool (GetResolution) and mediainfo (the text that findvideo passes
