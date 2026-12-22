@@ -5,6 +5,8 @@ source "$DRB_MEDIA_LIB/media-config.sh"    # First: media-props.sh reads the con
 source "$DRB_MEDIA_LIB/playlist.sh"
 source "$DRB_MEDIA_LIB/media-props.sh"
 
+Require mediainfo
+
 set -f        # Disables globbing
 
 if ! CanRun videoinfo; then
