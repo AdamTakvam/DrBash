@@ -30,24 +30,49 @@ source /usr/share/doc/fzf/examples/key-bindings.bash
 ### Git branch-aware prompt
 PS1='\u@\h:\w$(git branch 2>/dev/null | grep "^\*" | sed "s/^\* / (/;s/$/)/")\$ '
 
-# This umask lets everyone read anythging you create by default
+# This umask lets everyone read anything you create by default
 # But only users in your primary group can edit
 umask 002  # rwxrwxr-x
 
-### Dr. Bash environment variables
-export USERSRC="$HOME/drbash"           # ***
-export USERLIB="$USERSRC/lib"           # ***
-export USERENV="$USERSRC/env"           # ***
-export USERBIN="$(readlink ~/bin)"      # *** 
-export USERDATA="$HOME/.drbash"         # ***
-export USERMEDIA="$HOME/Videos"         # ***
-export MEDIAUSER="smbadmin"             # ***
-export MEDIAGROUP="smbusers"            # ***
+PATH+=":$HOME/.local/bin"
 
-# nvim environment variables
+### API Keys
+ANTHROPIC_API_KEY=''
+
+### Dr. Bash developer installation procedure:
+#1. addgroup drbash
+#2. usermod -aG drbash $(whoami)
+#3. sudo chown :drbash /usr/local /usr/local/bin
+#4. sudo chmod 664 /usr/local /usr/local/bin
+#5. ln -s "$HOME/src/DrBash" /usr/local/DrBash
+
+### Dr. Bash environment variables
+export DRB_EDITION="Full"		   	# ***
+export DRB_DATA="$HOME/.DrBash"            	# ***
+export DRB_SRC="/usr/local/DrBash"        	# ***
+export DRB_SRC_NET="$DRB_SRC/dotnet" 		# ***
+export DRB_LIB="$DRB_SRC/lib"             	# ***
+export DRB_ENV="$DRB_SRC/env"             	# ***
+export DRB_BIN="/usr/local/bin"            	# *** 
+if [[ $DRB_EDITION == "Full" ]]; then	   	# ***
+  export DRB_MEDIA_NET="$DRB_SRC/media.net"  	# ***
+  export DRB_MEDIA_LIB="$DRB_SRC/media.lib"  	# ***
+  export DRB_MEDIA_REPO="$HOME/Videos"       	# ***
+  export MEDIAUSER="smbadmin"               	# ***
+  export MEDIAGROUP="smbusers"               	# ***
+fi						# ***
+
+# Add DR. Bash bin directory to PATH
+[[ "$PATH" =~ $DRB_BIN ]] || PATH+=":$DRB_BIN"
+
+# Add Node to PATH
+NODE_BIN="$HOME/.local/node/bin"
+[[ "$PATH" =~ $NODE_BIN ]] || PATH="$NODE_BIN:$PATH"
+
+# Editor, and the standard XDG base folders (Neovim uses $XDG_CONFIG_HOME/nvim)
 export EDITOR='nvim'
-export XDG_CONFIG_HOME=$HOME
-export XDG_DATA_HOME=$HOME
+export XDG_CONFIG_HOME="$HOME/.config"       # XDG default
+export XDG_DATA_HOME="$HOME/.local/share"   # XDG default
 
 ### Aliases
 # Some people like to put these in a seperate .aliasesrc file and source that from here. 
@@ -66,7 +91,7 @@ alias clr='cls'
 # file listing
 export LS_OPTIONS='-h --color=auto --group-directories-first'
 alias ls="ls $LS_OPTIONS $@"
-alias ll="ll $LS_OPTIONS $@"            # ***  
+alias ll="ll $LS_OPTIONS $@"  
 eval "`dircolors`"
 
 alias l='ls -1A'
@@ -93,7 +118,7 @@ alias lsof='sudo lsof'
 alias rm='trashcan'                     # ***
 alias lstrash='sudo trash-list'
 alias rmtrash='sudo trash-rm'
-alias undelete='sudo trash-restore'
+alias undelete='trash-restore'
 alias restore='sudo trash-restore'
 alias restore-trash='sudo trash-restore'
 
@@ -174,13 +199,16 @@ alias fif='findinfiles'                 # ***
 alias which='type -a'
 alias sw='superwhich'                   # ***
 
+# GitHub Pages Website Development
+alias gh-site='cd ~/.local/share/github-pages && bundle3.3 exec jekyll serve -s ~/src/severinaequus.github.io; cd -'
+
 ### user-developed aliases and functions
-for script in $USERENV/*; do            # ***
+for script in "$DRB_ENV"/*; do            # ***
   [ -r "$script" ] && source "$script"  # ***
 done                                    # ***
 
 ### additional custom login actions
-for script in $HOME/login.*; do
+for script in "$HOME"/login.*; do
   [ -x "$script" ] && env "$script"
 done
 

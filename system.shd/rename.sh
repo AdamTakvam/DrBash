@@ -1,40 +1,45 @@
 #!/bin/bash
 
+source ${DRB_LIB}/drbash.sh
 declare -r APPNAME="rename"
 
 HelpSummary() {
-  echo "Bulk moves/renames files based on regex matching and substring substitution."
+  Log "Bulk moves/renames files based on regex matching and substring substitution."
 }
 
 HelpUsage() {
-  echo "Usage: $APPNAME <match-pattern> <replacement>"
+  Log "Usage: $APPNAME <match-pattern> <replacement>"
 }
 
 HelpParameters() {
-  echo "match-pattern"
-  echo -e "\tAn extended regular expression, not a glob. Know the difference!"
-  echo -e "\tOnly files where some substring of the name matches this expression will be renanmed. Like grep."
-  echo "replacement"
-  echo -e "\tThe text that the matching substring should become. Supports backreferences. Like sed -E."
+  LogHeader "match-pattern"
+  LogTable "\tAn extended regular expression, not a glob. Know the difference!
+  \tOnly files where some substring of the name matches this expression will be renanmed. Like grep."
+  Log
+  LogHeader "replacement"
+  Log "\tThe text that the matching substring should become. Supports backreferences. Like sed -E."
 }
 
 HelpExamples() {
-  echo -e "Example 1:\tRename all files with .data extension to .txt"
-  echo -e "\tFiles:\tcmd.data stuff.data"
-  echo -e "\tCommand:\t$APPNAME .data .txt"
-  echo -e "\tResult:\tcmsd.txt stuff.txt"
-  echo
-  echo -e "Example 2:\tRename 
+  Log "$(Header 'Example 1'): Rename all files with .data extension to .txt"
+  LogTable "\tFiles:\tcmd.data stuff.data
+  \tCommand:\t$APPNAME .data .txt
+  \tResult:\tcmd.txt stuff.txt"
+  Log
+  Log "$(Header 'Example 2'): Rename "
 }
 
 PrintHelp()
 {
-  echo
+  tabs 4
+  Log
   HelpSummary
-  echo
+  Log
   HelpUsage
-  echo
+  Log
   HelpParameters
-  echo
+  Log
   HelpExamples
 }
+
+PrintHelp

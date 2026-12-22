@@ -34,7 +34,7 @@ SourceConfigFile() {
   if [ -r "$GLOBAL_CONFIG_FILE" ]; then
     source "$GLOBAL_CONFIG_FILE"
   else
-    LogError "FATAL: Configuration file does not exist or is not readable: $GLOBAL_CONFIG_FILE
+    printf "%b" "FATAL: Configuration file does not exist or is not readable: $GLOBAL_CONFIG_FILE
 Note: The location of the configuration file can be controlled via the DRB_DATA environment variable."
     exit 1
   fi

@@ -19,4 +19,19 @@
       <_Parameter1>linux</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+
+  <!-- NuGet packages (RadLine, Spectre.Console) unpack their DLLs with execute bits, and the build copies them so.
+       A DLL is not a program: without this, scripts that look for executables (mkbinlink) take them for programs. -->
+  <Target Name="DrClearDllExecuteBits" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_DrOutputDll Include="$(OutDir)**/*.dll" />
+    </ItemGroup>
+    <Exec Command="chmod a-x @(_DrOutputDll->'&quot;%(FullPath)&quot;', ' ')" Condition="'@(_DrOutputDll)' != ''" />
+  </Target>
+  <Target Name="DrClearPublishedDllExecuteBits" AfterTargets="Publish">
+    <ItemGroup>
+      <_DrPublishedDll Include="$(PublishDir)**/*.dll" />
+    </ItemGroup>
+    <Exec Command="chmod a-x @(_DrPublishedDll->'&quot;%(FullPath)&quot;', ' ')" Condition="'@(_DrPublishedDll)' != ''" />
+  </Target>
 </Project>

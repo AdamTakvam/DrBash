@@ -33,7 +33,7 @@ if [[ "$cmdType" == 'file' ]]; then
 
   if IsDebugEnabled; then
     read -n1 -p "Do you want to edit $path [Y/n]? " choice; echo
-    [[ "${choice,,} == 'n' ]] && exit 0
+    [[ "${choice,,}" == 'n' ]] && exit 0
   fi
   
   ${EDITOR:-vim} "$path" 
