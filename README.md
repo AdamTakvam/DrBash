@@ -31,14 +31,15 @@ Basically, I'm just one guy and it's really late in the game to be writing a bet
 ### For users of this project:
 * Download the latest released version. If you checkout the repo, some things will certainly be broken.
 * Unzip the downloaded file
-* Run `./install full` or `./install lite`
-** The only difference between full and lite is that lite does not include the media management module because it's huge and complex.
-** If you just ran './install' out of habit, then you got the full version.
+* Run `./install`
+** The installer asks whether you want the media management module, because it's huge and complex. `./install -M` says no for you.
+** Hate questions? `./install -a` (or `--auto`, `-q`, `--quiet`) answers all of them for you: media module, `~/Videos` as your media repository, and the lines in your ~/.bashrc. `./install -a=PATH` uses PATH as your media repository instead. Add `-M` and you get no media module, still no questions.
 * Follow any additional instructions that the installer may provide
-** Primarily, just be sure to add the environment variables to your ~/.bashrc or wherever you like to do that sort of thing.
+** Primarily: the installer writes the environment variables to `~/.bashrc.d/drbash.sh`, and your ~/.bashrc needs a few lines that read the files in `~/.bashrc.d`. The installer offers to add them, or you can do that sort of thing wherever you like.
+* Changed your mind? `./install -u` takes it all back out, and `./install -up` takes your settings with it, no questions asked (see the FAQ for how we feel about that). Your ~/.bashrc stays as it is.
 
 ### For contributors to this project:
-* Clone this repo then run the ./mkbinlink script to create symlinks in `/usr/local/bin` to the executable scripts in this repo.
+* Clone this repo then run `./install-dev.sh` from it. Dr. Bash then runs straight from your clone: `/usr/local/DrBash` links to it. The installer builds the .NET programs (it installs the .NET 10 SDK if you don't have it), runs ./mkbinlink to create symlinks in `/usr/local/bin` to the executable scripts and programs in this repo, and writes everything it did to `install.log`. You get the media module whether you like it or not, with `~/Videos` as the media repository. You're a developer: change it in `~/.DrBash/media-scripts.conf` if you don't like it. It still asks whether you want Visual Studio Code and the ~/.bashrc lines. `./install-dev.sh -a` (or `--auto`, `-q`, `--quiet`) says yes to both, and `-a=PATH` sets your media repository too.
 * Create `~/bin` as a symlink to `/usr/local/bin` (`ln -s /usr/local/bin ~/bin`), ensure that `~/bin/` is in your path, and Bob's your uncle. (I'm not really that old; I just think it's funny)
 * Refer to the Scripts section below for a summary of what the most significant scripts do.
 * Check for README.md files in the subdirectories for a technical description of every single script
@@ -55,10 +56,10 @@ Q. How do I upgrade Dr. Bash to a newer version?
 A. I have no idea. Currently, there's only one version, so you really don't need to worry about this right now.
 
 Q. How do I uninstall Dr. Bash?
-A. Very carefully. I joke but it's also true. If you've written scripts on Dr. Bash, you're pretty much married to it now. That's the thing about libraries and frameworks. But I get it, some people are allergic to awesomeness and will need it out of their space. For now, those people can delete the aforementioned directories and wash their hands of it. Eventually, there will be an ./install -u or something, but it's not high on the priority list.
+A. Very carefully. I joke but it's also true. If you've written scripts on Dr. Bash, you're pretty much married to it now. That's the thing about libraries and frameworks. But I get it, some people are allergic to awesomeness and will need it out of their space. Those people can now run `./install -u` and wash their hands of it.
 
 Q. Regarding uninstallation, what if I have other things in those directories alongside Dr. Bash?
-A. Then you won't have those things anymore. Look, once you're no longer a Dr. Bash user, you're not my problem anymore. I only care about dedicated Dr. Bash users. You can uninstall using fdisk for all I care. The point is, when you use Dr. Bash, you can experience the peace of mind that comes with having at least one person in this world care about you! The moment you decide to uninstall, you're dead to me.
+A. Then you won't have those things anymore. Look, once you're no longer a Dr. Bash user, you're not my problem anymore. I only care about dedicated Dr. Bash users. You can uninstall using fdisk for all I care. The point is, when you use Dr. Bash, you can experience the peace of mind that comes with having at least one person in this world care about you! The moment you decide to uninstall, you're dead to me. (Fine, `./install -u` only takes out what Dr. Bash put there. My point stands.)
 
 ## Usage
 How the scripts are used varies depending on the directory they are found in:
@@ -108,7 +109,8 @@ To learn about all of the options and syntactical details, run the desired scrip
 * script.template.sh : An example script that for anyone wanting to write a script leveraging this platform to be able to simply copy and get right to work with all of the platform-specific stuff already taken care of. [WIP]
 * template.sht : This is a different approach to script templating. This one accomplishes much the same goal as script.template.sh, but in a different way. This template is intended to be sourced. It provides many common functions, but delegates the custom parts to the developer by way of prescribed functions that must be implemented. It is currently experimental. [WIP]
 * hello-drbash.sh : The smallest possible working Dr. Bash script. Start here if you just want to see the moving parts.
-* build.sh : Packages the repo into the full and lite release tarballs (`./build.sh full|lite|clean`).
+* build.sh : Packages the repo into the release tarball (`./build.sh package|clean`).
+* install-dev.sh : The installer for developers: Dr. Bash runs straight from your clone of the repo. Use it instead of `./install`.
 * docgen-lib.sh : Generates Markdown documentation from the structured comments in a library file (e.g. `./docgen-lib.sh lib/logging.sh > LOGGING.md`). [WIP]
 * libgen.sh : Generates global include files. For Dr. Bash developers only. [WIP]
 * resource.sh : Re-sources a library file into your current shell while you're developing it. You must source this one, not run it.
@@ -227,7 +229,7 @@ A collection of powerful methods for serializing, deserializing, and making bulk
 These scripts are intended to be sourced into one's environment - usually in ~/.bashrc - to serve as complementary commands to the ones Bash natively provides. As such, the script files themselves are of little interest. The important part is the commands themselves, of which there can be many per file. So, let's dig in...
 
 # Environment Variables
-You're going to want to define these in your .bashrc file. The installer prints the exact lines for you at the end (and offers to add them itself):
+You're going to want these defined in your shell. The installer writes them to `~/.bashrc.d/drbash.sh`, and offers to add the lines to your ~/.bashrc that source the files in `~/.bashrc.d`:
 
 * DRB_LIB - The library directory. Default: `/usr/local/lib`
 * DRB_SRC - Where the scripts are installed. Default: `/usr/local/src`
@@ -238,12 +240,11 @@ You're going to want to define these in your .bashrc file. The installer prints 
 
 Much of the code assumes these are set, so do set them.
 
-The full edition's installer also gives you these two for the media management sub-project:
+If you install the media module, the installer also gives you this one:
 
 * DRB_MEDIA_LIB - The location of the media libraries (`media.lib/`). The media scripts load their libraries from here. Default: `/usr/local/src/media.lib`
-* DRB_MEDIA_REPO - Your main media repository. The installer asks you for this one.
 
-The media settings can also go in `$DRB_DATA/media-scripts.conf`. Each one is optional and has a default:
+The media settings go in `$DRB_DATA/media-scripts.conf`. The installer writes one with all of them, and your media repository (it asks you for that one). Each one is optional and has a default:
 
 * DRB_MEDIA_REPO - This is your main media repository. Default: `~/Videos`
 * DRB_MEDIA_STAGING - Where new media lands before it's processed. Default: `<repo>/Staging`
@@ -263,7 +264,7 @@ These are located in `$DRB_DATA`. You can open any of them in your editor with `
 
   They take true/false, yes/no, or 1/0 in any case. Heads up: the logging library doesn't read them yet.
 
-The rest are only necessary if you want to use the media-related scripts. Even then, all but media-scripts.conf are optional. The full edition's installer creates all of the .shdata files below (but never overwrites yours), each starting with a comment that says what it's for. Lines starting with `#` are comments in all of them.
+The rest are only necessary if you want to use the media-related scripts. Even then, all but media-scripts.conf are optional. If you install the media module, the installer creates media-scripts.conf and all of the .shdata files below (but never overwrites yours), each starting with a comment that says what it's for. Lines starting with `#` are comments in all of them.
 
 
 * media-scripts.conf - (sourced) An attempt to centralize what config can be centralized among the media scripts. Currently, it's just the collection of DRB_MEDIA_* settings mentioned above.

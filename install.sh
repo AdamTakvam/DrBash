@@ -4,15 +4,23 @@ Help() {
   tabs 4
   echo "Dr. Bash v0.6 installation utility"
   echo
-  echo "Usage: ./install [edition]"
+  echo "Usage: ./install [-a[=REPO]] [-M]"
+  echo "       ./install -u[p]"
   echo
-  echo "edition"
-  echo -e "\tfull\tFull installation (includes all optional modules) [Default]"
-  echo -e "\ylite\tIncludes only the core libraries and some standard utilities."
+  echo -e "\t-a, --auto, -q, --quiet [=REPO]"
+  echo -e "\t\tFully automated installation: no questions. You get the media module, with REPO as your media repository"
+  echo -e "\t\t(default: ~/Videos), and we add the lines to your ~/.bashrc that read ~/.bashrc.d."
+  echo -e "\t-M\tDo not install the media module (no question). Works with -a too."
+  echo -e "\t-u\tUninstall Dr. Bash. We ask before we delete your settings in DRB_DATA (~/.DrBash)."
+  echo -e "\t-up\tUninstall and purge: the settings go too, no questions asked."
+  echo -e "\t-h\tDisplay this help text."
   echo
-  echo "Which edition should I choose?"
-  echo "The general guidance is that users should install the full edition and people wanting to write their own modules using Dr. Bash as a development platform only need a lite install."
-  echo "But, pragmatically, where things sit right now, it's all about whether or not you want the media library module. If your situation is anything other than a Linux server hosting videos to client workstations (ideally running Windows for full feature compatability) then you might as well just go with the lite edition because the media module is huge and complex and will get in your way if you don't want it. For example, if you perform a full install right now, the very first prompt will ask for the location of your media repository. If you don't have one, this question might be distressing. But we don't want to distress you. So if you just press <enter> when you see that question, we quietly switch you to the lite install because we're helpful like that."
+  echo "Your Dr. Bash environment variables go in ~/.bashrc.d/drbash.sh. Your ~/.bashrc needs a few lines to read the files"
+  echo "in ~/.bashrc.d: we offer to add them (-a adds them without asking). We never touch your ~/.bashrc otherwise."
+  echo
+  echo "Should I install the media module?"
+  echo "The core libraries and the standard utilities are always installed. The media module is optional: the installer asks whether you want it."
+  echo "Pragmatically, it's all about whether or not you want the media library module. If your situation is anything other than a Linux server hosting videos to client workstations (ideally running Windows for full feature compatability) then you might as well say no because the media module is huge and complex and will get in your way if you don't want it. For example, if you say yes, the very next prompt will ask for the location of your media repository. If you don't have one, this question might be distressing. But we don't want to distress you. So if you just press <enter> when you see that question, we quietly skip the media module because we're helpful like that."
   echo
   echo "Media Module FAQ:"
   echo "1. I have movies on my server, but they are sorted by genre or year or whatever, so do I just point to the root directory of that structure?"
@@ -34,19 +42,31 @@ Help() {
   echo "Answer: Am I sure it's safe? No. But I'll say that in the 5 years it's been developed, there hasn't been any unintentional media-deleting incidents. But that doesn't mean that there couldn't be. The media module does include a utility (setperms) specifically for the paranoid that tightly manages file permissions so that the main repository is read-only to the user except in special circumstances where sudo is used to gain write permissions only when absolutely necessary. That doesn't eliminate the possibility of catastrophe, and you should always have backups of any critical data, but it drastically reduces the possibility."
 }
 
-DoInstallCommon() {
-  DRB_LIB="/usr/local/lib/"
-  DRB_SRC="/usr/local/src/"
-  DRB_ENV="/usr/local/env/"
+# Sets the Dr. Bash environment variables. install-dev.sh uses this too.
+SetInstallVariables() {
+  DRB_SRC="/usr/local/DrBash"
+  DRB_SRC_NET="$DRB_SRC/dotnet"
+  DRB_LIB="$DRB_SRC/lib"
+  DRB_ENV="$DRB_SRC/env"
   DRB_BIN="/usr/local/bin"
   DRB_DATA="$HOME/.DrBash"
   # mkbinlink reads these. Without the export, it looks for scripts in /usr/local, not /usr/local/src.
-  export DRB_LIB DRB_SRC DRB_ENV DRB_BIN DRB_DATA
+  export DRB_SRC DRB_SRC_NET DRB_LIB DRB_ENV DRB_BIN DRB_DATA
 
-  for dir in "$DRB_LIB" "$DRB_SRC" "$DRB_ENV" "$DRB_BIN" "$DRB_DATA"; do 
+  if MediaInstall; then
+    DRB_MEDIA_LIB="${DRB_SRC%/}/media.lib"
+    DRB_MEDIA_NET="${DRB_SRC%/}/media.net"
+    export DRB_MEDIA_LIB DRB_MEDIA_NET DRB_MEDIA_REPO
+  fi
+}
+
+DoInstallCommon() {
+  SetInstallVariables
+
+  for dir in "$DRB_SRC" "$DRB_SRC_NET" "$DRB_LIB" "$DRB_ENV" "$DRB_BIN" "$DRB_DATA"; do 
     sudo mkdir -p "$dir"
     sudo chown -R $(whoami):users "$dir"
-    find . -type d -exec sudo chmod 775 '{}' \;
+    sudo find "$dir" -type d -exec chmod 775 '{}' \;
   done
 }
 
@@ -55,50 +75,59 @@ InstallCorrupted() {
   exit 1
 }
 
+# Writes the Dr. Bash environment variables to ~/.bashrc.d/drbash.sh, and offers to add the loop that reads ~/.bashrc.d
+# to ~/.bashrc (-a adds it without asking).
 ShowSalutation() {
   # The scripts run as child processes, so the variables must be exported.
   declare -a setvars
   setvars+=("export DRB_LIB=\"$DRB_LIB\"")
   setvars+=("export DRB_SRC=\"$DRB_SRC\"")
+  setvars+=("export DRB_SRC_NET=\"$DRB_SRC_NET\"")
   setvars+=("export DRB_ENV=\"$DRB_ENV\"")
   setvars+=("export DRB_BIN=\"$DRB_BIN\"")
   setvars+=("export DRB_DATA=\"$DRB_DATA\"")
   setvars+=("export DRB_EDITION=\"$edition\"")
-  if FullInstall; then
+  if MediaInstall; then
+    setvars+=("export DRB_MEDIA_NET=\"$DRB_MEDIA_NET\"")
     setvars+=("export DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
-    setvars+=("export DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
   fi
 
+  mkdir -p "$BASHRC_DIR"
+  { echo "$BASHRC_FILE_HEADER"; printf "%s\n" "${setvars[@]}"; } > "$BASHRC_FILE"
+
   printf "%b\n" "We're done here, but you're not quite done yet."
-  if FullInstall; then
+  if MediaInstall; then
     printf "%b\n" "Regarding the media scripts specifically, you've still got some configuring to do."
     printf "%b\n" "See the README.md file for all of the details about the configuration settings you can monkey with using drbashctl."
   fi
   echo
-  printf "%b\n" "Additionally, you're going to want to add these lines, exactly as shown, anywhere you want in your ~/.bashrc file:"
-  printf "\t%s\n" "${setvars[@]}"
-  echo
-  printf "%b\n" "Lastly, run \"source ~/.bashrc\" (without quotes) to reinitialize your environment and complete the installation process."
-  echo
-  printf "%b\n" "We don't edit people's startup files automatically because a lot of folks are picky about how their shit is set up."
-  echo
-  read -n1 -p "But would you like us to just cram those lines onto the end of your ~/.bashrc, no questions asked (y/N)? " choice; echo
-  if [[ "${choice,,}" == 'y' ]]; then
-    # A line that is already in the file (from an earlier installation) is not added again.
-    declare -a newvars=()
-    local line
-    for line in "${setvars[@]}"; do
-      grep -qxF -- "$line" ~/.bashrc 2>/dev/null || newvars+=("$line")
-    done
-    if [[ ${#newvars[@]} -gt 0 ]]; then
-      { echo; echo "# Dr. Bash (added by the installer)"; printf "%s\n" "${newvars[@]}"; } >> ~/.bashrc
-    fi
-    printf "%b\n" "We told you it wouldn't hurt! You let us stuff those lines right up your boot file like pro! We're proud of you!"
-    printf "%b\n" "However, there is still one last thing we cannot do, and that is to reload that file into your environment."
-    printf "%b\n" "So you either need to run: source ~/.bashrc or log out and log back in. Then you can play with all of our dangly bits!"
+  printf "%b\n" "Your Dr. Bash environment variables are in $BASHRC_FILE."
+
+  if grep -qs '\.bashrc\.d' ~/.bashrc; then
+    printf "%b\n" "Your ~/.bashrc already reads ~/.bashrc.d, so you're all set."
   else
-    printf "%b\n" "We don't blame you. We're liable to shove things just any old place. It could get awkward!"
+    printf "%b\n" "For your shell to see them, your ~/.bashrc needs these lines at the end:"
+    printf "\t%s\n" "${BASHRC_LOOP[@]}"
+    echo
+    printf "%b\n" "We don't edit people's startup files automatically because a lot of folks are picky about how their shit is set up."
+    echo
+    local choice
+    if [[ "$auto" == "yes" ]]; then
+      printf "%b\n" "But you said -a, so you don't care. Cramming them in..."
+      choice='y'
+    else
+      read -n1 -p "But would you like us to just cram those lines onto the end of your ~/.bashrc, no questions asked (y/N)? " choice; echo
+    fi
+    if [[ "${choice,,}" == 'y' ]]; then
+      { echo; printf "%s\n" "${BASHRC_LOOP[@]}"; } >> ~/.bashrc
+      printf "%b\n" "We told you it wouldn't hurt! You let us stuff those lines right up your boot file like pro! We're proud of you!"
+    else
+      printf "%b\n" "We don't blame you. We're liable to shove things just any old place. It could get awkward!"
+      printf "%b\n" "Add them yourself, or put the export lines from $BASHRC_FILE wherever you like to keep that sort of thing."
+    fi
   fi
+  printf "%b\n" "However, there is still one last thing we cannot do, and that is to reload that file into your environment."
+  printf "%b\n" "So you either need to run: source ~/.bashrc or log out and log back in. Then you can play with all of our dangly bits!"
 }
 
 # Creates the global configuration file, unless there already is one.
@@ -122,11 +151,60 @@ DRB_LOG_LABELS=no
 CONF
 }
 
+# The Dr. Bash environment variables go in a file of their own, which ~/.bashrc reads. The uninstaller deletes the file
+# and never touches ~/.bashrc.
+declare -r BASHRC_DIR="$HOME/.bashrc.d"
+declare -r BASHRC_FILE="$BASHRC_DIR/drbash.sh"
+declare -r BASHRC_FILE_HEADER="# Dr. Bash environment variables, written by the installer. ./install -u deletes this file."
+# The lines that the installer offers to add to ~/.bashrc.
+declare -ra BASHRC_LOOP=(
+  "# Source the files in ~/.bashrc.d (added by the Dr. Bash installer)"
+  "if [ -d ~/.bashrc.d ]; then"
+  "  for rc in ~/.bashrc.d/*; do"
+  "    [ -f \"\$rc\" ] && . \"\$rc\""
+  "  done"
+  "  unset rc"
+  "fi"
+)
+# Earlier installers wrote the variables into ~/.bashrc itself, below this line.
+declare -r OLD_BASHRC_MARKER="# Dr. Bash (added by the installer)"
+
 # Creates the media module's data files, skipping any that already exist.
 # Line 1 of each is a comment saying what the file is for (the scripts skip # lines).
 # The lists are one entry per line: media-config.sh reads them with ReadDataFile().
 InstallMediaConfig() {
   local data="${DRB_DATA%/}"
+
+  # The paths are written out in full: the media scripts do not expand a ~ in them.
+  [[ -e "$data/media-scripts.conf" ]] || {
+    echo "# Dr. Bash media module configuration. This file is sourced, so it's plain Bash."
+    echo "# View or change a setting with: drbashctl media KEY [VALUE]"
+    echo
+    echo "# Your main media repository"
+    printf 'DRB_MEDIA_REPO=%q\n' "$DRB_MEDIA_REPO"
+    echo
+    echo "# Where new media lands before it's processed"
+    printf 'DRB_MEDIA_STAGING=%q\n' "${DRB_MEDIA_REPO%/}/Staging"
+    echo
+    echo "# File extensions of media files (case doesn't matter). The media scripts leave every other file alone."
+    echo "DRB_MEDIA_EXTS='mp4 avi'"
+    echo
+    echo "# Where findvideo saves playlists"
+    printf 'DRB_MEDIA_PLAYLISTS=%q\n' "$HOME/Videos/Playlists"
+    echo
+    echo "# Maps a server path to the path your client machines use, for playlists: PATH=DRIVE_LETTER|UNC|URL"
+    echo "#DRB_MEDIA_MAP='/share/videos/=Z'"
+    echo
+    echo "# Display media properties in compact (one line) form"
+    echo "DRB_MEDIA_COMPACT=true"
+    echo
+    echo "# findvideo searches the media repository (true) or the current directory (false)"
+    echo "DRB_MEDIA_REPOSEARCH=true"
+    echo
+    echo "# The owner and group that setperms gives media files. Default: whoever runs it, and users"
+    echo "#DRB_MEDIA_USER=$(whoami)"
+    echo "#DRB_MEDIA_GROUP=users"
+  } > "$data/media-scripts.conf"
 
   [[ -e "$data/media-fixtitle-abbr.shdata" ]] || printf '%s\n' \
     "# Set of abbreviations or other words that should appear in all caps in media titles." \
@@ -157,176 +235,255 @@ InstallMediaConfig() {
     "()" > "$data/media-fixtags-autotags.shdata"
 }
 
-# True if the .NET 10 runtime is where a .NET program looks for it.
-HasDotnetRuntime() {
-  local root
-  for root in "${DOTNET_ROOT:-}" "$(cat /etc/dotnet/install_location 2>/dev/null)" /usr/lib/dotnet /usr/share/dotnet; do
-    [[ -n "$root" ]] || continue
-    compgen -G "${root%/}/shared/Microsoft.NETCore.App/10.*" >/dev/null && return 0
+# The media module's .NET programs need the .NET 10 runtime.
+InstallDotnetRuntime() {
+  dotnet/dotnet-apt.sh runtime
+}
+
+declare -r MAN_DIR="/usr/local/share/man"
+
+# Lists the man pages (NAME.SECTION.gz) in the top folder, lib/ and the *.shd folders.
+# $1 = the Dr. Bash folder
+ListManpages() {
+  local page
+  for page in "$1"/*.[1-9].gz "$1"/lib/*.[1-9].gz "$1"/*.shd/*.[1-9].gz; do
+    [[ -f "$page" ]] && printf "%s\n" "$page"
   done
-  return 1
 }
 
-# The media module includes VideoDeduper (media-dedupe) and findvideo.net, which need the .NET 10 runtime and ffmpeg.
-# The runtime comes from the distribution's packages if they have it, or else from the Microsoft package repository.
-InstallMediaRequirements() {
-  if ! command -v apt-get >/dev/null; then
-    HasDotnetRuntime && command -v ffmpeg >/dev/null && return 0
-    printf "%b\n" "Error: The media module needs the .NET 10 runtime and ffmpeg, and we can only install them with apt."
-    printf "%b\n" "Install them yourself, then run this installer again."
-    return 1
-  fi
-
-  local -a packages=()
-  command -v ffmpeg >/dev/null || packages+=(ffmpeg)
-  HasDotnetRuntime || packages+=(dotnet-runtime-10.0)
-  [[ ${#packages[@]} -eq 0 ]] && return 0
-
-  printf "%b\n" "Installing ${packages[*]}..."
-  sudo apt-get update -qq
-
-  if [[ " ${packages[*]} " == *" dotnet-runtime-10.0 "* ]] && ! apt-cache show dotnet-runtime-10.0 >/dev/null 2>&1; then
-    # The Microsoft repository has a configuration package for each distribution and version.
-    local id version_id deb
-    id="$(. /etc/os-release && echo "$ID")"
-    version_id="$(. /etc/os-release && echo "$VERSION_ID")"
-    printf "%b\n" "Adding the Microsoft package repository for $id $version_id..."
-    command -v curl >/dev/null || sudo apt-get install -y -qq curl ca-certificates
-    deb="$(mktemp --suffix=.deb)"
-    if ! curl -fsSL -o "$deb" "https://packages.microsoft.com/config/$id/$version_id/packages-microsoft-prod.deb"; then
-      rm -f "$deb"
-      printf "%b\n" "Error: Microsoft has no package repository for $id $version_id. Install the .NET 10 runtime yourself, then run this installer again."
-      return 1
-    fi
-    sudo dpkg -i "$deb"
-    rm -f "$deb"
-    sudo apt-get update -qq
-  fi
-
-  sudo apt-get install -y "${packages[@]}" || return 1
-  if ! HasDotnetRuntime; then
-    printf "%b\n" "Error: The .NET 10 runtime is still not found after the installation."
-    return 1
-  fi
+# Prints the man folder for a man page: $MAN_DIR/man1 for NAME.1.gz
+# $1 = the man page file
+ManpageDir() {
+  local section="${1%.gz}"
+  printf "%s\n" "$MAN_DIR/man${section##*.}"
 }
 
-# Copies the compiled VideoDeduper and links it as media-dedupe. Run from the build directory.
-# A new installation keeps the user's appsettings.json, and puts the new defaults in appsettings.json.default.
-InstallVideoDeduper() {
-  local dir="${DRB_SRC%/}/media.net/VideoDeduper"
-  local saved_settings=""
-
-  if [[ -f "$dir/appsettings.json" ]]; then
-    saved_settings="$(mktemp)"
-    sudo cp "$dir/appsettings.json" "$saved_settings" || return 1
-  fi
-
-  sudo rm -rf "$dir"
-  sudo mkdir -p "$dir"
-  sudo cp -r media.net/VideoDeduper/. "$dir/"
-
-  if [[ -n "$saved_settings" ]]; then
-    sudo mv "$dir/appsettings.json" "$dir/appsettings.json.default"
-    # mktemp made the saved copy readable only by its owner. All users must be able to read the settings.
-    sudo install -m 644 "$saved_settings" "$dir/appsettings.json"
-    rm -f "$saved_settings"
-    printf "%b\n" "Kept your VideoDeduper settings. The new defaults are in $dir/appsettings.json.default."
-  fi
-
-  # -q replaces an earlier link without a prompt.
-  "$DRB_SRC/mkbinlink" -q "$dir/media-dedupe"
-}
-
-# Copies the compiled findvideo.net and links it as findvideo.net. Run from the build directory.
-InstallFindVideo() {
-  local dir="${DRB_SRC%/}/media.net/FindVideo"
-
-  sudo rm -rf "$dir"
-  sudo mkdir -p "$dir"
-  sudo cp -r media.net/FindVideo/. "$dir/"
-
-  # -q replaces an earlier link without a prompt.
-  "$DRB_SRC/mkbinlink" -q "$dir/findvideo.net"
-}
-
+# Copies the man pages (media.shd's only with the media module). install-dev.sh uses this too.
 InstallManpages() {
-  local MAN_REPO="/usr/local/share/man/man1"
-  sudo mkdir -p "$MAN_REPO"
-  sudo mv *.gz "$MAN_REPO"
+  local page dir
+  while IFS= read -r page; do
+    [[ "$page" == */media.shd/* ]] && ! MediaInstall && continue
+    dir="$(ManpageDir "$page")"
+    sudo mkdir -p "$dir"
+    sudo cp "$page" "$dir/"
+    echo "Man page installed: $dir/$(basename "$page")"
+  done < <(ListManpages .)
   sudo mandb 1>/dev/null
 }
 
 VerifyInstallerIntegrity() {
-  case "${edition,,}" in     # edition is "Full" or "Lite"
-    full) 
-      [[ -d full && -x full/media.net/VideoDeduper/media-dedupe && -x full/media.net/FindVideo/findvideo.net ]] || InstallCorrupted ;;
-    lite) 
-      [[ -d lite ]] || InstallCorrupted ;;
-    *)
-      Help
-      exit 1 ;;
-  esac
+  [[ -f lib/drbash.sh ]] || InstallCorrupted
+  if MediaInstall; then
+    local app
+    for app in media.net/*; do
+      [[ -L "$app" && ! -x "$app" ]] && InstallCorrupted
+    done
+  fi
 }
 
-FullInstall() {
-  [[ "$edition" == "Full" ]] && return 0 || return 1
+MediaInstall() {
+  [[ "$media" == "yes" ]]
 }
 
-DoInstall() {
-
-  printf "%b\n" "Installing Dr. Bash ($edition)..."
-  
-  if FullInstall; then
-    
-    read -p "Where is your media repository located? " DRB_MEDIA_REPO
-
-    if [[ -z "$DRB_MEDIA_REPO" ]]; then
-      printf "%b\n" "No media repo? No problem. We'll just switch you to the lite install..."
-      edition="Lite"
-      read -n1 -s -r -p "Press any key to continue..."; echo
-      read -n1 -p "Are you feeling confused and getting panicky right now, afraid that you've made a mistake? (Y/n)? " mistake; echo
-      if [[ "${mistake,,}" != 'n' ]]; then   # Y is the default
-        printf "%b\n" "Yeah, we thought so. We're just going to let you out of the installer without any harm done."
-        printf "%b\n" "The next thing you want to do is run: ./install -h"
-        printf "%b\n" "That should thoroughly explain what's going on so that you can complete this installation confidently."
-        exit 1
-      fi
+# Asks whether to install the media module (unless -m or -M answered it), and where the media repository is.
+# Sets media (yes or no), edition and DRB_MEDIA_REPO. DRB_EDITION stays, because other code reads it.
+# Asks whether to install the media module (unless -a or -M answered it), and where the media repository is (-a: the
+# =REPO of -a, else ~/Videos). Sets media (yes or no), edition and DRB_MEDIA_REPO. DRB_EDITION stays, because other code
+# reads it.
+AskMediaModule() {
+  if [[ -z "$media" ]]; then
+    if [[ "$auto" == "yes" ]]; then
+      media="yes"
+    else
+      read -n1 -p "Do you want to install the media module (y/N)? " media; echo
+      [[ "${media,,}" == 'y' ]] && media="yes" || media="no"
     fi
   fi
 
+  if MediaInstall; then
+    DRB_MEDIA_REPO="$mediaRepo"
+    if [[ -z "$DRB_MEDIA_REPO" ]]; then
+      if [[ "$auto" == "yes" ]]; then
+        DRB_MEDIA_REPO="$HOME/Videos"
+      else
+        read -p "Where is your media repository located? " DRB_MEDIA_REPO
+      fi
+    fi
+    DRB_MEDIA_REPO="${DRB_MEDIA_REPO/#\~/$HOME}"
+    if [[ -z "$DRB_MEDIA_REPO" ]]; then
+      printf "%b\n" "No media repo? No problem. We'll just skip the media module..."
+      media="no"
+    fi
+  fi
+
+  MediaInstall && edition="Full" || edition="Lite"
+  # mkbinlink reads it.
+  export DRB_EDITION="$edition"
+}
+
+# Sets auto (and mediaRepo) for -a, --auto, -q or --quiet, with an optional =REPO. Fails for any other argument.
+# install-dev.sh uses this too.
+ParseAutoOption() {
+  case "$1" in
+    -a | --auto | -q | --quiet)         auto="yes" ;;
+    -a=* | --auto=* | -q=* | --quiet=*) auto="yes"; mediaRepo="${1#*=}" ;;
+    *)                                  return 1 ;;
+  esac
+}
+
+ParseCLI() {
+  while [[ "$1" =~ ^- ]]; do
+    if ! ParseAutoOption "$1"; then
+      case "$1" in
+        -h | --help) Help; exit 0 ;;
+        -M)          media="no" ;;
+        -u)          uninstall="yes" ;;
+        -up | -pu)   uninstall="yes"; purge="yes" ;;
+        -p)          purge="yes" ;;
+        *)           echo "Error: Option not recognized: $1"; exit 1 ;;
+      esac
+    fi
+    shift
+  done
+  # A word (for example the old ./install full) shows the help, as -h does.
+  [[ -z "$1" ]] || { Help; exit 0; }
+  if [[ "$purge" == "yes" && "$uninstall" != "yes" ]]; then
+    echo "Error: -p (purge) goes with -u (uninstall): ./install -up"
+    exit 1
+  fi
+}
+
+DoInstall() {
+  printf "%b\n" "Installing Dr. Bash..."
+
+  AskMediaModule
+  VerifyInstallerIntegrity
+
   # Before any change, so that a failure leaves the system as it was.
-  if FullInstall; then
-    InstallMediaRequirements || exit 1
+  if MediaInstall; then
+    InstallDotnetRuntime || exit 1
   fi
 
   DoInstallCommon
   InstallGlobalConfig
-  FullInstall && InstallMediaConfig
+  MediaInstall && InstallMediaConfig
 
-  FullInstall && cd full || cd lite 
   sudo cp -r lib/* "$DRB_LIB"
   sudo cp -r env/* "$DRB_ENV"
-  sudo cp -r *.shd "$DRB_SRC" 2>/dev/null || true
+  sudo cp -r dotnet/. "$DRB_SRC_NET"
+  local dir
+  for dir in *.shd; do
+    [[ "$dir" == media.shd ]] && ! MediaInstall && continue
+    sudo cp -r "$dir" "$DRB_SRC"
+  done
   sudo cp * "$DRB_SRC"
 
   # The media scripts load their libraries from $DRB_MEDIA_LIB
-  if FullInstall; then
-    DRB_MEDIA_LIB="${DRB_SRC%/}/media.lib"
-    sudo cp -r media.lib "$DRB_MEDIA_LIB"
+  # .NET Apps live in $DRB_MEDIA_NET
+  if MediaInstall; then
+    sudo mkdir -p "$DRB_MEDIA_LIB" "$DRB_MEDIA_NET"
+    sudo cp -r media.lib/. "$DRB_MEDIA_LIB"
+    sudo cp -r media.net/. "$DRB_MEDIA_NET"
   fi
 
   "$DRB_SRC/mkbinlink"
-  FullInstall && InstallVideoDeduper
-  FullInstall && InstallFindVideo
 
   InstallManpages
 
   ShowSalutation
 }
 
-declare -g edition
-[[ "${1,,}" == full ]] && edition="Full" || edition="Lite"
+# Removes what the installer put on the system: the links in DRB_BIN that point into DRB_SRC, the man pages,
+# DRB_SRC (for a developer installation, only the link: the repository stays) and ~/.bashrc.d/drbash.sh.
+# DRB_DATA (the settings) goes too if the user says so, or with -p (purge). ~/.bashrc is never changed.
+# Not removed: .NET and the package repositories (other programs may use them), and from a developer installation the
+# drbash group and the group permissions of /usr/local and /usr/local/bin.
+DoUninstall() {
+  local src="${DRB_SRC:-/usr/local/DrBash}" bin="${DRB_BIN:-/usr/local/bin}" data="${DRB_DATA:-$HOME/.DrBash}"
+  src="${src%/}"
 
-VerifyInstallerIntegrity
+  if [[ ! -f "$src/lib/drbash.sh" || ! -f "$src/install.sh" ]]; then
+    echo "Error: There is no Dr. Bash installation in $src (DRB_SRC). Nothing was removed."
+    exit 1
+  fi
+  local real
+  real="$(realpath "$src")"
+  case "$real" in
+    / | /usr | /usr/local | "$HOME")
+      echo "Error: DRB_SRC is $real. We won't delete that. Nothing was removed."
+      exit 1 ;;
+  esac
 
-DoInstall
+  printf "%b\n" "Uninstalling Dr. Bash from $src..."
+
+  # mkbinlink links to the real path of a file (for a developer installation, a path in the repository).
+  local link target count=0
+  for link in "$bin"/*; do
+    [[ -L "$link" ]] || continue
+    target="$(readlink "$link")"
+    if [[ "$target" == "$src"/* || "$target" == "$real"/* ]]; then
+      sudo rm -f "$link" && (( ++count ))
+    fi
+  done
+  echo "Links removed from $bin: $count"
+
+  local page
+  while IFS= read -r page; do
+    page="$(ManpageDir "$page")/$(basename "$page")"
+    [[ -e "$page" ]] && sudo rm -f "$page" && echo "Removed $page"
+  done < <(ListManpages "$src")
+  sudo mandb 1>/dev/null
+
+  if [[ -L "$src" ]]; then
+    sudo rm -f "$src"
+    echo "Removed the link $src. Your repository in $real stays, of course."
+  else
+    sudo rm -rf "$src"
+    echo "Removed $src."
+  fi
+
+  if [[ -f "$BASHRC_FILE" ]]; then
+    rm -f "$BASHRC_FILE"
+    rmdir --ignore-fail-on-non-empty "$BASHRC_DIR"
+    echo "Removed $BASHRC_FILE. The lines in your ~/.bashrc that read ~/.bashrc.d stay: they don't hurt anybody."
+  fi
+  if grep -qxsF "$OLD_BASHRC_MARKER" ~/.bashrc; then
+    echo "An earlier installer put DRB_* lines in your ~/.bashrc (below \"$OLD_BASHRC_MARKER\"). We don't touch"
+    echo "your ~/.bashrc, so take them out yourself."
+  fi
+
+  if [[ -d "$data" ]]; then
+    local choice='n'
+    if [[ "$purge" == "yes" ]]; then
+      choice='y'
+    else
+      read -n1 -p "Delete your settings and media data files in $data too (y/N)? " choice; echo
+    fi
+    if [[ "${choice,,}" == 'y' ]]; then
+      rm -rf "$data"
+      echo "Removed $data."
+    else
+      echo "Your settings stay in $data, in case you come crawling back."
+    fi
+  fi
+
+  echo
+  echo "Not removed: .NET and the package repositories that the installer added (other programs may use them)."
+  echo "After a developer installation (install-dev.sh), the drbash group and the group permissions of /usr/local and"
+  echo "/usr/local/bin stay too."
+  echo
+  echo "Dr. Bash is gone. You're dead to us."
+}
+
+declare -g auto edition media mediaRepo purge uninstall
+
+# install-dev.sh sources this file for its functions.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  ParseCLI "$@"
+  cd "$(dirname "$(realpath "$0")")" || exit 1
+  if [[ "$uninstall" == "yes" ]]; then
+    DoUninstall
+  else
+    DoInstall
+  fi
+fi
