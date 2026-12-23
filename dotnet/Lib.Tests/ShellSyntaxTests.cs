@@ -281,5 +281,71 @@ namespace DrDotNet.Lib.Tests
             foreach (string value in new[] { "a b", "it's", "x\ty", "$HOME", "\"q\"", "" })
                 Assert.Equal(new[] { value, "z" }, ShellSyntax.SplitWords(ShellSyntax.Quote(value) + " z", Lookup, new List<string>()));
         }
+
+        [Fact]
+        public void ParseArrayAssignment_MatchesBash()
+        {
+            const string text = "# c\nabbr=(\n  'HD'\n  'don'\\''t'\n  '\\bhd\\s'\n  # mid\n  '  VHS'\n)\n";
+            var errors = new List<string>();
+            IReadOnlyList<string>? list = ShellSyntax.ParseArrayAssignment(text, "abbr", Lookup, errors);
+            Assert.Empty(errors);
+            Assert.Equal(new[] { "HD", "don't", "\\bhd\\s", "  VHS" }, list);
+        }
+
+        [Fact]
+        public void ParseArrayAssignment_Empty()
+        {
+            IReadOnlyList<string>? list = ShellSyntax.ParseArrayAssignment("patterns=(\n)\n", "patterns", Lookup, new List<string>());
+            Assert.NotNull(list);
+            Assert.Empty(list!);
+        }
+
+        [Fact]
+        public void ParseArrayAssignment_WrongName_IsAnError()
+        {
+            var errors = new List<string>();
+            Assert.Null(ShellSyntax.ParseArrayAssignment("other=('a')", "abbr", Lookup, errors));
+            Assert.Single(errors);
+        }
+
+        [Fact]
+        public void ParseArrayAssignment_MissingParenthesis_IsAnError()
+        {
+            var errors = new List<string>();
+            Assert.Null(ShellSyntax.ParseArrayAssignment("abbr=( 'x'", "abbr", Lookup, errors));
+            Assert.Single(errors);
+        }
+
+        [Fact]
+        public void ParseAssociativeArrayAssignment_MatchesBash()
+        {
+            const string text = "# c\ndeclare -A tagfixes=(\n  [favorite]='fav'\n  ['\\.\\.+']='.'\n)\n";
+            var errors = new List<string>();
+            IReadOnlyDictionary<string, string>? array = ShellSyntax.ParseAssociativeArrayAssignment(text, "tagfixes", Lookup, errors);
+            Assert.Empty(errors);
+            Assert.NotNull(array);
+            Assert.Equal(2, array!.Count);
+            Assert.Equal("fav", array["favorite"]);
+            Assert.Equal(".", array["\\.\\.+"]);
+        }
+
+        [Fact]
+        public void ParseAssociativeArrayAssignment_WithoutDeclare_IsAnError()
+        {
+            var errors = new List<string>();
+            Assert.Null(ShellSyntax.ParseAssociativeArrayAssignment("tagfixes=([a]='b')", "tagfixes", Lookup, errors));
+            Assert.Single(errors);
+        }
+
+        [Theory]
+        [InlineData("x\nabbr=(", "abbr", true)]
+        [InlineData("  declare -A tagfixes=(", "tagfixes", true)]
+        [InlineData("HD\nVHS", "abbr", false)]
+        [InlineData("(\n[a]='b'\n)", "tagfixes", false)]
+        [InlineData("# abbr=(", "abbr", false)]
+        public void HasArrayAssignment_TellsOldFromNew(string text, string name, bool expected)
+        {
+            Assert.Equal(expected, ShellSyntax.HasArrayAssignment(text, name));
+        }
     }
 }

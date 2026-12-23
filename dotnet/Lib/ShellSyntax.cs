@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DrDotNet.Lib
 {
@@ -74,21 +75,59 @@ namespace DrDotNet.Lib
             if (errors == null)
                 throw new ArgumentNullException(nameof(errors));
 
-            var lines = new List<string>();
-            foreach (string line in text.Split('\n'))
-            {
-                if (!line.TrimStart(' ', '\t', '\r', '\f', '\v').StartsWith("#", StringComparison.Ordinal))
-                    lines.Add(line);
-            }
-
-            var reader = new Reader(string.Join("\n", lines), lookup);
-            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            var reader = new Reader(RemoveCommentLines(text), lookup);
             try
             {
                 reader.SkipBlanks(newlines: true);
                 if (!reader.TryRead('('))
                     throw new FormatException("an associative array starts with (");
+                Dictionary<string, string> result = ReadAssociativeBody(reader, lookup);
+                ReadEnd(reader);
+                return result;
+            }
+            catch (FormatException ex)
+            {
+                errors.Add(string.Format(CultureInfo.InvariantCulture, "line {0}: {1}", reader.Line, ex.Message));
+                return null;
+            }
+        }
 
+        /// <summary>
+        /// Tells whether a data file assigns the variable as an array (the new format of the media data files):
+        /// a line that starts with NAME=( or declare -A NAME=( (after spaces). Bash: the IsOldDataFile function, negated.
+        /// </summary>
+        /// <param name="text">The file text.</param>
+        /// <param name="name">The variable name.</param>
+        /// <returns>True for the new format, false for the old one.</returns>
+        public static bool HasArrayAssignment(string text, string name)
+        {
+            if (text == null)
+                throw new ArgumentNullException(nameof(text));
+            if (!IsName(name))
+                throw new ArgumentException("not a variable name: " + name, nameof(name));
+            return Regex.IsMatch(text, @"^[ \t\r\f\v]*(declare[ \t]+-A[ \t]+)?" + name + @"=\(", RegexOptions.Multiline);
+        }
+
+        /// <summary>
+        /// Reads a data file that assigns one list, as Bash sources it: NAME=( word ... ).
+        /// Lines that start with # (after spaces) are removed first. Bash: source FILE.
+        /// </summary>
+        /// <param name="text">The file text.</param>
+        /// <param name="name">The variable the file must assign.</param>
+        /// <param name="lookup">Gives the value of a variable for $NAME, or null if it is not set. HOME is used for ~/.</param>
+        /// <param name="errors">Gets a message for each problem.</param>
+        /// <returns>The entries in their order, or null if there is an error.</returns>
+        public static IReadOnlyList<string>? ParseArrayAssignment(string text, string name, Func<string, string?> lookup, IList<string> errors)
+        {
+            CheckArguments(text, name, lookup, errors);
+
+            var reader = new Reader(RemoveCommentLines(text), lookup);
+            try
+            {
+                reader.SkipBlanks(newlines: true);
+                ReadArrayStart(reader, name);
+
+                var result = new List<string>();
                 while (true)
                 {
                     reader.SkipBlanks(newlines: true);
@@ -96,25 +135,51 @@ namespace DrDotNet.Lib
                         throw new FormatException("the ) at the end of the array is missing");
                     if (reader.TryRead(')'))
                         break;
-                    if (!reader.TryRead('['))
-                        throw new FormatException("each element of an associative array needs a [key]");
-
-                    string key = new Reader(reader.ReadSubscript(), lookup).ReadWord(inArray: false);
-                    if (!reader.TryRead('='))
-                        throw new FormatException("= must follow [" + key + "]");
-                    result[key] = reader.ReadWord(inArray: true);
+                    result.Add(reader.ReadWord(inArray: true));
                 }
-
-                reader.SkipBlanks(newlines: true);
-                if (!reader.AtEnd)
-                    throw new FormatException("there is text after the ) at the end of the array");
+                ReadEnd(reader);
+                return result;
             }
             catch (FormatException ex)
             {
                 errors.Add(string.Format(CultureInfo.InvariantCulture, "line {0}: {1}", reader.Line, ex.Message));
                 return null;
             }
-            return result;
+        }
+
+        /// <summary>
+        /// Reads a data file that declares one associative array, as Bash sources it: declare -A NAME=( [key]=value ... ).
+        /// Lines that start with # (after spaces) are removed first. Bash: source FILE.
+        /// </summary>
+        /// <param name="text">The file text.</param>
+        /// <param name="name">The variable the file must declare.</param>
+        /// <param name="lookup">Gives the value of a variable for $NAME, or null if it is not set. HOME is used for ~/.</param>
+        /// <param name="errors">Gets a message for each problem.</param>
+        /// <returns>The keys and values in their order (a repeated key keeps its last value), or null if there is an error.</returns>
+        public static IReadOnlyDictionary<string, string>? ParseAssociativeArrayAssignment(string text, string name, Func<string, string?> lookup, IList<string> errors)
+        {
+            CheckArguments(text, name, lookup, errors);
+
+            var reader = new Reader(RemoveCommentLines(text), lookup);
+            try
+            {
+                reader.SkipBlanks(newlines: true);
+                if (reader.ReadName() != "declare" || !reader.PeekIsBlank())
+                    throw new FormatException("the file must start with declare -A " + name + "=(");
+                reader.SkipBlanks(newlines: false);
+                if (!reader.TryRead('-') || !reader.TryRead('A') || !reader.PeekIsBlank())
+                    throw new FormatException("the file must start with declare -A " + name + "=(");
+                reader.SkipBlanks(newlines: false);
+                ReadArrayStart(reader, name);
+                Dictionary<string, string> result = ReadAssociativeBody(reader, lookup);
+                ReadEnd(reader);
+                return result;
+            }
+            catch (FormatException ex)
+            {
+                errors.Add(string.Format(CultureInfo.InvariantCulture, "line {0}: {1}", reader.Line, ex.Message));
+                return null;
+            }
         }
 
         /// <summary>
@@ -213,6 +278,66 @@ namespace DrDotNet.Lib
                     return false;
             }
             return true;
+        }
+
+        private static void CheckArguments(string text, string name, Func<string, string?> lookup, IList<string> errors)
+        {
+            if (text == null)
+                throw new ArgumentNullException(nameof(text));
+            if (!IsName(name))
+                throw new ArgumentException("not a variable name: " + name, nameof(name));
+            if (lookup == null)
+                throw new ArgumentNullException(nameof(lookup));
+            if (errors == null)
+                throw new ArgumentNullException(nameof(errors));
+        }
+
+        /// <summary>Removes the lines that start with # (after spaces), as the Bash scripts do with grep.</summary>
+        private static string RemoveCommentLines(string text)
+        {
+            var lines = new List<string>();
+            foreach (string line in text.Split('\n'))
+            {
+                if (!line.TrimStart(' ', '\t', '\r', '\f', '\v').StartsWith("#", StringComparison.Ordinal))
+                    lines.Add(line);
+            }
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>Reads NAME=( of an array assignment.</summary>
+        private static void ReadArrayStart(Reader reader, string name)
+        {
+            if (reader.ReadName() != name || !reader.TryRead('=') || !reader.TryRead('('))
+                throw new FormatException("the file must assign the array " + name + "=(");
+        }
+
+        /// <summary>Reads the elements of an associative array after the (, up to and with the ).</summary>
+        private static Dictionary<string, string> ReadAssociativeBody(Reader reader, Func<string, string?> lookup)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            while (true)
+            {
+                reader.SkipBlanks(newlines: true);
+                if (reader.AtEnd)
+                    throw new FormatException("the ) at the end of the array is missing");
+                if (reader.TryRead(')'))
+                    return result;
+                if (!reader.TryRead('['))
+                    throw new FormatException("each element of an associative array needs a [key]");
+
+                string key = new Reader(reader.ReadSubscript(), lookup).ReadWord(inArray: false);
+                if (!reader.TryRead('='))
+                    throw new FormatException("= must follow [" + key + "]");
+                result[key] = reader.ReadWord(inArray: true);
+            }
+        }
+
+        /// <summary>Checks that nothing but blanks and comments follows the ) at the end of the array.</summary>
+        private static void ReadEnd(Reader reader)
+        {
+            reader.SkipBlanks(newlines: true);
+            if (!reader.AtEnd)
+                throw new FormatException("there is text after the ) at the end of the array");
         }
 
         private static void ReadStatement(Reader reader, List<KeyValuePair<string, string>> assignments, Dictionary<string, string> assigned)
