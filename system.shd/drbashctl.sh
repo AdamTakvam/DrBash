@@ -37,8 +37,8 @@ Help() {
   \ttitle-omit [EXPR]\tAny text that matches EXPR will be removed from all movie titles.
   \ttagfix\tRules for normalizing tags.
   \t\t- A list of regex match expressions and replacement text. 
-  \t\t- Data format is exactly how you define an associative array in Bash. 
-  \t\t- Recommended: Only one match/replace pair per line. Just don't forget the backslashes at the end of lines!"
+  \t\t- The file is Bash: declare -A tagfixes=( ... ), one ['match']='replacement' pair per line.
+  \t\t- The word lists are Bash too (abbr=( ... ) and so on). These commands write them for you."
   Log
   LogHeader "Return Values"
   LogTable "\t0\tOperation completed successfully.

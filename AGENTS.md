@@ -278,6 +278,13 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - Bash bugs fixed: media defaults were the literal text `~/Videos` (never expanded); data file paths used `${DRB_DATA:-.}`
   (the current directory) instead of the DRB_DATA default; IsMediaFile did not lower-case the list entries; ConfigSet appended
   to the last line of a file without a final line break; GetDrBashModules used `$DRB_SRC` without its default.
+- 2026-12-23 (the owner): the six media `.shdata` files are Bash scripts that assign one variable: lists `abbr`,
+  `filler`, `patterns`, `delete` (`name=(` one single-quoted entry per line `)`), dictionaries `tagfixes`, `autotags`
+  (`declare -A name=(...)`). Old format = no line `^\s*(declare -A )?NAME=\(`. Bash (`ReadDataList`/`ReadDataDict` in
+  media-config.sh) converts an old file on first read (original kept as `FILE.old`, never overwritten; one line on
+  stderr) and reads it in a child bash (`declare -p`). drbashctl writes the new format; so does the installer
+  (`WriteMediaList`). C# (`ShellSyntax.HasArrayAssignment`, `ParseArrayAssignment`, `ParseAssociativeArrayAssignment`)
+  reads both formats and never converts. A new-format list that does not parse: `Configuration file is not a valid list: FILE`.
 - `[assembly: SupportedOSPlatform("linux")]` for all projects (Directory.Build.props): server-side code is Linux only.
 - In the interactive shell of the owner, `grep` is a function that runs ugrep. Scripts use GNU grep (/usr/bin/grep).
   Use /usr/bin/grep when you take expected results from grep.

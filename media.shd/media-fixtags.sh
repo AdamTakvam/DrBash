@@ -47,17 +47,21 @@ PrintHelp () {
     \tTest with: sed -E s/key/value/
     \tEach fix runs on one tag at a time, with a space on both sides of it.
     \tDuplicate tags are removed after the fixes run.
-    \tFormatted as an associative array definition. For example:
-    \t( [key1]=value1 \\ 
-    \t  [key2]=value2 )"
+    \tThe file is Bash: it declares the associative array tagfixes. For example:
+    \tdeclare -A tagfixes=(
+    \t  ['(^|\\s)favourite(\\s|$)']='\\\\1fav\\\\2'
+    \t  [scifi]='sci.fi'
+    \t)"
   Log
   Log "$(Header "Data File:")\t$DRB_DATA/$APPNAME-autotags.shdata"
   LogTable "\tAssociative array of extended regular expressions to look for in the title (key)
     \tand the tag to add when one is found (value). Matching ignores case.
     \tAutotags are added before the tag fixes run, so the fixes apply to them too.
-    \tFor example:
-    \t( ['star ?trek']='scifi' \\
-    \t  ['\\blive\\b']='concert' )"
+    \tThe file is Bash: it declares the associative array autotags. For example:
+    \tdeclare -A autotags=(
+    \t  ['star ?trek']='scifi'
+    \t  ['\\\\blive\\\\b']='concert'
+    \t)"
   Log
   LogHeader "Filename Normalization:"
   LogTable "\t* Reduces multiple sequential space characters to just one space character.
