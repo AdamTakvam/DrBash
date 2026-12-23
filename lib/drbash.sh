@@ -118,6 +118,9 @@ source "$DRB_LIB/cli.sh"
 
 # I don't think you can start a line with an =
 
+# DRBASH_VERSION (config.sh uses it)
+= "$DRB_LIB/version.sh"
+
 # Reads $DRB_DATA/global.conf
 = "$DRB_LIB/config.sh"
 

@@ -9,6 +9,7 @@ DRB_DATA="$(mktemp -d)"
 trap 'rm -rf "$DRB_DATA"' EXIT
 touch "$DRB_DATA/global.conf"
 
+source "${DRB_LIB:-.}/version.sh"
 source "${DRB_LIB:-.}/config.sh"
 
 SetTestName "ValidateConfigValue 'blah'"

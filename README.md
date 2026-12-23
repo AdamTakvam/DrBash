@@ -4,7 +4,7 @@
 [![ChatGPT](https://img.shields.io/badge/ChatGPT-4.1--Approved-blueviolet?style=flat)](https://github.com/AdamTakvam/DrBash)
 
 
-# Dr. Bash v0.6
+# Dr. Bash v0.7
 Are you tired of the Python guys and those weird Java guys making fun of you because you're not a "real programmer"?
 Well, I am a "real programmer" who needed to do some non-trivial shell scripting one day and was appalled by so many things about the way Bash works. So I created Dr. Bash to enforce many best practices and to give your scripts not only a pile of powerful functions but also a proper structure so that it feels much more like a real programming language. 
 Unfortunately, it's still Bash. I can't make Bash fundamentally work differently, but I pushed it to its limits.
@@ -21,6 +21,7 @@ These scripts are only intended to work correctly on Debian (and derivatives the
 Dr Bash Release             Validated Bash Version(s)
 ---------------             -------------------------
 0.6                         5.2
+0.7                         5.2
 
 If you find a bug and you're running something else (e.g. RedHat, Suse, etc), you must verify it on this setup before logging it. Otherwise, it will fall under "ports" which is not really a thing unless you want to make it a thing. 
 
@@ -154,7 +155,7 @@ These are the scripts located in 'lib/'. They form the basis for all of the othe
 This is the main entry point to the platform and the one file you should include. It loads every other library for you, in the right order.
 
 * Copy-pasta: `source ${DRB_LIB:-/usr/local/lib}/drbash.sh`
-* What happens when I source it? It checks that you're on Linux, on a Debian-based distro, and running Bash 4.3 or newer, and complains loudly if you aren't. Then it loads `cli.sh`, `general.sh`, `config.sh`, and `logging.sh`, followed by everything else in `lib/`. If `DRB_EDITION` is `Full`, it also loads the media libraries from `$DRB_MEDIA_LIB`.
+* What happens when I source it? It checks that you're on Linux, on a Debian-based distro, and running Bash 4.3 or newer, and complains loudly if you aren't. Then it loads `cli.sh`, `general.sh`, `version.sh`, `config.sh`, and `logging.sh`, followed by everything else in `lib/`. If `DRB_EDITION` is `Full`, it also loads the media libraries from `$DRB_MEDIA_LIB`.
 * It also defines `=`, Dr. Bash's own version of `source`. Yes, really. Fight me.
 * Return codes: `drbash.sh` defines the exit code ranges that the whole platform uses. 0 is success, 1-9 is a general error, 10-19 means the user interrupted, 20-29 means there was nothing to do, 30-39 means a dependency or resource is missing, and 90-99 means the programmer didn't program correctly.
 
@@ -216,6 +217,7 @@ A collection of powerful methods for serializing, deserializing, and making bulk
 `drbash.sh` loads all of these for you, so you rarely need to think about them individually.
 
 * cli.sh - Command-line parameter parsing (`ParseParameters`, `CombineParams`, `SeparateParameters`, `GetParamName`, ...) and the `=` command.
+* version.sh - `DRBASH_VERSION`, the release version. `drbashctl -v` shows it.
 * config.sh - Reads `$DRB_DATA/global.conf` and provides `ConfigGet`/`ConfigSet` plus the default value of every setting. Note: it exits if `global.conf` doesn't exist. An empty file is fine.
 * string.sh - String helpers: `Split`, `Trim`, `GetChars`, base64, and a lengthy rant about IFS.
 * datatypes.sh - Figure out what type a variable actually is (string, integer, array, or dictionary).

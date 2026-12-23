@@ -48,8 +48,8 @@ namespace DrDotNet.Lib
     /// </remarks>
     public sealed class Config
     {
-        /// <summary>The Dr. Bash version. Bash: DRBASH_VERSION. Keep it the same as in lib/config.sh.</summary>
-        public const string DrBashVersion = "0.6";
+        /// <summary>The Dr. Bash version. Bash: DRBASH_VERSION. Keep it the same as in lib/version.sh.</summary>
+        public const string DrBashVersion = "0.7";
 
         private static readonly string[] ReadOnlySettings =
         {
@@ -126,7 +126,7 @@ namespace DrDotNet.Lib
         /// <summary>The log level in each message (future). Null if the value is not a boolean. Bash: ConfigGetBool_LOG_LABELS.</summary>
         public bool? LogLabels => ConfigEvalBool(ConfigGet("LOG_LABELS"));
 
-        /// <summary>The version text, for example "Dr. Bash 0.6 (Full)". Bash: GetDrBashVersion.</summary>
+        /// <summary>The version text, for example "Dr. Bash 0.7 (Full)". Bash: GetDrBashVersion.</summary>
         public string GetDrBashVersion()
         {
             return "Dr. Bash " + DrBashVersion + " (" + GetDrBashEdition() + ")";

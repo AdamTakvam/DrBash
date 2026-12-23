@@ -12,7 +12,9 @@ fi
 
 PrintHelp() {
   tabs 4
-  Log "Moves processed media files from the staging area to the media archive."
+  Log "Merges the files in the staging area into the media archive."
+  Log "This tool is part of a media curation pipeline." 
+  Log "It's unlikely that this is the tool you intend to run. You're probably looking for $(Header "process-media")."
   Log
   Log "\tStaging area = PWD = $PWD"
   Log "\tMedia archive = DRB_MEDIA_REPO = $(ConfigGet_MEDIA_REPO)"
@@ -34,14 +36,14 @@ PrintHelp() {
   \tDRB_MEDIA_EXTS\tA space-delimited list of your media file extensions (default=$_MEDIA_EXTS_DEF)."
   Log
   LogHeader "Configuration File:"
-  Log "\tFor convenience, you may also configure this script via a configuration file. The configuration file must be a Bash-sourcable script simply declaring the names and values of the operative variables used in this script (as listed above)."
-  Log "\tConfig file location: ${DRB_DATA}/media-scripts.conf"
-  Log "\tExample content:"
-  Log "\t\tDRB_MEDIA_REPO='/path/to/my/media'"
-  Log "\t\tDRB_MEDIA_EXTS='mpeg mp4 avi gif'"
-  Log "\tNotes:" 
-  Log "\t\t1. The config file location can be controlled by setting the DRB_DATA environment variable." 
-  Log "\t\t2. This configuration file is shared with other scripts in this collection and may include more variable definitions than just the ones mentioned here. Just make sure that the ones you need are defined and correct and you can safely ignore any others."
+  LogTable "\tFor convenience, you may also configure this script via a configuration file. The configuration file must be a Bash-sourcable script simply declaring the names and values of the operative variables used in this script (as listed above).
+  \tConfig file location: ${DRB_DATA}/media-scripts.conf
+  \tExample content:
+  \t\tDRB_MEDIA_REPO='/path/to/my/media'
+  \t\tDRB_MEDIA_EXTS='mpeg mp4 avi gif'
+  \tNotes:
+  \t\t1. The config file location can be controlled by setting the DRB_DATA environment variable.
+  \t\t2. This configuration file is shared with other scripts in this collection and may include more variable definitions than just the ones mentioned here. Just make sure that the ones you need are defined and correct and you can safely ignore any others."
 }
 
 _GetMediaFiles() {

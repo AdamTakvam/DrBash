@@ -135,7 +135,7 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
      with an optional `=REPO` (the owner, 2026-12-22; replaced `-m[=REPO]`): no questions at all: media module (unless
      -M) with REPO or ~/Videos, the ~/.bashrc.d loop added to ~/.bashrc (install-dev.sh: also installs Code). A word (`./install full`) shows
      the help, as -h does. The media module writes `$DRB_DATA/media-scripts.conf` with every DRB_MEDIA_* default (full
-     paths: the Bash defaults keep a literal `~`); DRB_MEDIA_REPO is there, not in the environment variables file.
+     paths: the Bash defaults keep a literal `~`); DRB_MEDIA_REPO is there, and (the owner, 2026-12-23) also exported in ~/.bashrc.d/drbash.sh.
      The owner's original file used `DRB_MEDIA_REPO=${DRB_MEDIA_REPO:-/path}`; the C# ShellSyntax rejects `${X:-y}`.
    - ~/.bashrc (the owner, 2026-12-22): the DRB_* exports go in `~/.bashrc.d/drbash.sh` (rewritten by each install).
      ShowSalutation offers to append a loop to ~/.bashrc that sources ~/.bashrc.d/* (skipped if ~/.bashrc already
@@ -205,7 +205,8 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   (delete, overwrite, w) go to stderr (Input.ReadChar); the n command says that it is not implemented.
 - RadLine writes a space after the prompt: ConsoleTerminal removes one trailing space (tested in a pty).
 - 2026-12-22 (the owner): the help no longer shows `findvideo --version` (both). The version belongs to
-  `drbashctl -v|--version` (GetDrBashVersion, DRBASH_VERSION in lib/config.sh).
+  `drbashctl -v|--version` (GetDrBashVersion in lib/config.sh; DRBASH_VERSION in lib/version.sh,
+  which config.sh needs sourced first; install.sh sources it by its own path; C#: Config.DrBashVersion).
 - Decided by the owner (2026-12-09), fixed in findvideo.sh and the port:
   (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
   (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).

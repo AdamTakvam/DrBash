@@ -7,8 +7,7 @@
 declare -g __config=1
 
 # source "${DRB_LIB:-/usr/local/lib}/logging.sh"
-
-declare -g DRBASH_VERSION="0.6"
+# source "${DRB_LIB:-/usr/local/lib}/version.sh"
 
 GetDrBashVersion() {
   echo "Dr. Bash $DRBASH_VERSION ($(GetDrBashEdition))"

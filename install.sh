@@ -1,8 +1,11 @@
 #!/bin/bash
 
+# DRBASH_VERSION. Found next to this file, so that install-dev.sh (which sources this file) gets it too.
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/lib/version.sh"
+
 Help() {
   tabs 4
-  echo "Dr. Bash v0.6 installation utility"
+  echo "Dr. Bash v$DRBASH_VERSION installation utility"
   echo
   echo "Usage: ./install [-a[=REPO]] [-M]"
   echo "       ./install -u[p]"
@@ -90,6 +93,9 @@ ShowSalutation() {
   if MediaInstall; then
     setvars+=("export DRB_MEDIA_NET=\"$DRB_MEDIA_NET\"")
     setvars+=("export DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
+    setvars+=("export DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
+#    setvars+=("export MEDIAUSER=\"$MEDIAUSER\"")
+#    setvars+=("export MEDIAGROUP=\"$MEDIAGROUP\"")
   fi
 
   mkdir -p "$BASHRC_DIR"
