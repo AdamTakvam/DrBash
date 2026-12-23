@@ -57,6 +57,7 @@ Help() {
 declare -l module
 declare -i modType
 declare configFile
+declare listName                # The variable a list data file assigns
 declare -u key
 declare value
 
@@ -84,14 +85,15 @@ DoConfigOperation() {
     1)
       value="$1" 
       if [[ -n "$value" ]]; then
-        # Read the file into an array, add the new item, sort the array, print it to the console, and rewrite the file
+        # Read the list (an old file is converted first), add the new item, sort the list, rewrite the file, and print it
         # Comment lines (#) stay at the top, unsorted
-        local header="$(grep -E '^[[:space:]]*#' "$configFile")"
-        ReadDataFile list "$configFile"                           # Read the entries (no comments) into an array/list
+        local -a list
+        ReadDataList "$configFile" "$listName" list || return
         if ! ArrayContains list -v="$value" -Iq; then             # Perform a case-sensitive literal-value search
           list+=("$value")                                        # Add the new entry to the list
-          { [[ -n "$header" ]] && printf "%s\n" "$header"        # Resort the list, save it, and display it
-            printf "%s\n" "${list[@]}" | sort; } | tee "$configFile"
+          readarray -t list < <(printf '%s\n' "${list[@]}" | sort)
+          WriteDataList "$configFile" "$listName" list
+          cat "$configFile"
         else
           Log "The $module module already contains an entry for $value."
         fi
@@ -119,16 +121,20 @@ AccessConfig() {
       configFile="$(MediaConfigFile)" ;; 
     u* | abbr)
       modType=1
-      configFile="$FILE_ABBR" ;;
+      configFile="$FILE_ABBR"
+      listName=abbr ;;
     l* | filler)
       modType=1
-      configFile="$FILE_FILLER" ;;
+      configFile="$FILE_FILLER"
+      listName=filler ;;
     ti* | patterns)
       modType=1
-      configFile="$FILE_PATTERNS" ;;
+      configFile="$FILE_PATTERNS"
+      listName=patterns ;;
     f* | delete)
       modType=1
-      configFile="$FILE_DELETE" ;;
+      configFile="$FILE_DELETE"
+      listName=delete ;;
     ta*)
       modType=2
       configFile="$FILE_TAGS" ;;
