@@ -228,7 +228,7 @@ ReadDataList() {
     return 0
   fi
 
-  _ReadDataVar "$_file" "$_name" a _list
+  _ReadDataVar "$_file" "$_name" a _list || { LogError "Configuration file is not a valid list: $_file"; return 3; }
 }
 
 # Reads a dictionary data file (declare -A NAME=( ... )) into an associative array. An old file is converted first.

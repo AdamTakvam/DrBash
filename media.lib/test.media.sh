@@ -145,6 +145,9 @@ printf '%s\n' "abbr=(" "  'x'" > "$OLDLIST"
 DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; echo "rc=$?"'
 AssertSubstring "rc=3" "$OUT"
 
+SetTestName "ReadDataList logs the invalid list"
+AssertSubstring "Configuration file is not a valid list: $OLDLIST" "$OUT"
+
 SetTestName "WriteDataList keeps the comments on top and quotes the entries"
 printf '%s\n' '# head' 'old' > "$OLDLIST"
 DataShell 'list=(b "a'\''x"); WriteDataList "'"$OLDLIST"'" abbr list'

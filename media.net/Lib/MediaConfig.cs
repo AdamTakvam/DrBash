@@ -212,14 +212,14 @@ namespace DrMedia.Lib
         /// <returns>The entries, or null if the file is missing or cannot be read (the error is logged).</returns>
         public IReadOnlyList<string>? ConfigFileAbbr()
         {
-            return ReadConfigFile(FileAbbr);
+            return ReadConfigFile(FileAbbr, "abbr");
         }
 
         /// <summary>The filler words (a, in, to) that media titles show in lower case. Bash: ConfigFile_FILLER.</summary>
         /// <returns>The entries, or null if the file is missing or cannot be read (the error is logged).</returns>
         public IReadOnlyList<string>? ConfigFileFiller()
         {
-            return ReadConfigFile(FileFiller);
+            return ReadConfigFile(FileFiller, "filler");
         }
 
         /// <summary>
@@ -228,7 +228,7 @@ namespace DrMedia.Lib
         /// <returns>The entries, or null if the file is missing or cannot be read (the error is logged).</returns>
         public IReadOnlyList<string>? ConfigFilePatterns()
         {
-            return ReadConfigFile(FilePatterns);
+            return ReadConfigFile(FilePatterns, "patterns");
         }
 
         /// <summary>
@@ -239,7 +239,7 @@ namespace DrMedia.Lib
         /// <returns>The entries, or null if the file is missing or cannot be read (the error is logged).</returns>
         public IReadOnlyList<string>? ConfigFileDelete()
         {
-            IReadOnlyList<string>? patterns = ReadConfigFile(FileDelete);
+            IReadOnlyList<string>? patterns = ReadConfigFile(FileDelete, "delete");
             if (patterns == null)
                 return null;
 
@@ -256,13 +256,14 @@ namespace DrMedia.Lib
 
         /// <summary>
         /// The tag fixes: a pattern of a mistaken tag, and its correct tag. If the file does not exist, a default file is made.
-        /// The file holds a Bash associative array: ([regex]='replacement' ...). Bash: ConfigFile_TAGFIXES.
+        /// The file declares a Bash associative array: declare -A tagfixes=([regex]='replacement' ...); the old format
+        /// (only the parentheses) still reads. Bash: ConfigFile_TAGFIXES.
         /// </summary>
         /// <returns>The tag fixes, or null if the file is not a valid associative array (the error is logged).</returns>
         public IReadOnlyDictionary<string, string>? ConfigFileTagFixes()
         {
-            return ReadArrayFile(FileTags, "Tag Fixes",
-                "# Set of replacement patterns used to normalize media tags.\n([favorite]='fav')\n");
+            return ReadArrayFile(FileTags, "tagfixes", "Tag Fixes",
+                "# Set of replacement patterns used to normalize media tags.\ndeclare -A tagfixes=(\n  [favorite]='fav'\n)\n");
         }
 
         /// <summary>
@@ -272,8 +273,8 @@ namespace DrMedia.Lib
         /// <returns>The automatic tags, or null if the file is not a valid associative array (the error is logged).</returns>
         public IReadOnlyDictionary<string, string>? ConfigFileAutoTags()
         {
-            return ReadArrayFile(FileAutoTags, "Autotags",
-                "# Set of words or regex patterns that, if found in a media title, add the tag given as the value.\n()\n");
+            return ReadArrayFile(FileAutoTags, "autotags", "Autotags",
+                "# Set of words or regex patterns that, if found in a media title, add the tag given as the value.\ndeclare -A autotags=(\n)\n");
         }
 
         private string DataFile(string name)
@@ -281,7 +282,9 @@ namespace DrMedia.Lib
             return Path.Combine(_config.Data, name);
         }
 
-        private IReadOnlyList<string>? ReadConfigFile(string path)
+        // The data files assign one variable (name=( ... ) or declare -A name=( ... )). A file in the old format (one entry
+        // per line, or only the parentheses of a dictionary) still reads; only Bash converts it.
+        private IReadOnlyList<string>? ReadConfigFile(string path, string name)
         {
             if (!File.Exists(path))
             {
@@ -293,10 +296,23 @@ namespace DrMedia.Lib
                 _log.LogError("Configuration file cannot be read: " + path);
                 return null;
             }
-            return ReadDataFile(path);
+
+            string text = File.ReadAllText(path);
+            if (!ShellSyntax.HasArrayAssignment(text, name))
+                return ReadDataFile(path);
+
+            var errors = new List<string>();
+            IReadOnlyList<string>? list = ShellSyntax.ParseArrayAssignment(text, name, _config.Variable, errors);
+            if (list == null)
+            {
+                _log.LogError("Configuration file is not a valid list: " + path);
+                foreach (string error in errors)
+                    _log.LogError(path + ": " + error);
+            }
+            return list;
         }
 
-        private IReadOnlyDictionary<string, string>? ReadArrayFile(string path, string title, string defaultText)
+        private IReadOnlyDictionary<string, string>? ReadArrayFile(string path, string name, string title, string defaultText)
         {
             if (!File.Exists(path))
             {
@@ -305,7 +321,10 @@ namespace DrMedia.Lib
             }
 
             var errors = new List<string>();
-            IReadOnlyDictionary<string, string>? array = ShellSyntax.ParseAssociativeArray(File.ReadAllText(path), _config.Variable, errors);
+            string text = File.ReadAllText(path);
+            IReadOnlyDictionary<string, string>? array = ShellSyntax.HasArrayAssignment(text, name)
+                ? ShellSyntax.ParseAssociativeArrayAssignment(text, name, _config.Variable, errors)
+                : ShellSyntax.ParseAssociativeArray(text, _config.Variable, errors);
             if (array == null)
             {
                 _log.LogError(title + " file is not a valid associative array: " + path);

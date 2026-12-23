@@ -241,7 +241,7 @@ namespace DrMedia.Lib.Tests
             var (_, media) = Load();
             IReadOnlyDictionary<string, string>? fixes = media.ConfigFileTagFixes();
             Assert.Equal("fav", fixes!["favorite"]);
-            Assert.Equal("# Set of replacement patterns used to normalize media tags.\n([favorite]='fav')\n", File.ReadAllText(media.FileTags));
+            Assert.Equal("# Set of replacement patterns used to normalize media tags.\ndeclare -A tagfixes=(\n  [favorite]='fav'\n)\n", File.ReadAllText(media.FileTags));
         }
 
         [Fact]
@@ -249,7 +249,7 @@ namespace DrMedia.Lib.Tests
         {
             var (_, media) = Load();
             Assert.Empty(media.ConfigFileAutoTags()!);
-            Assert.True(File.Exists(media.FileAutoTags));
+            Assert.Equal("# Set of words or regex patterns that, if found in a media title, add the tag given as the value.\ndeclare -A autotags=(\n)\n", File.ReadAllText(media.FileAutoTags));
         }
 
         [Fact]
@@ -259,6 +259,73 @@ namespace DrMedia.Lib.Tests
             File.WriteAllText(media.FileAutoTags, "[a]=b\n");
             Assert.Null(media.ConfigFileAutoTags());
             Assert.Contains("Autotags file is not a valid associative array: " + media.FileAutoTags, _err.ToString());
+        }
+
+        // The new format: each file is a Bash script that assigns one variable. The old format above still reads.
+
+        [Fact]
+        public void ConfigFileAbbr_ReadsTheNewFormat()
+        {
+            var (_, media) = Load();
+            const string text = "# c\nabbr=(\n  'HD'\n  'don'\\''t'\n  '\\bhd\\s'\n  # mid\n  '  VHS'\n)\n";
+            File.WriteAllText(media.FileAbbr, text);
+            Assert.Equal(new[] { "HD", "don't", "\\bhd\\s", "  VHS" }, media.ConfigFileAbbr());
+            Assert.Equal(text, File.ReadAllText(media.FileAbbr));
+        }
+
+        [Fact]
+        public void ConfigFileAbbr_OldFormat_IsNotConverted()
+        {
+            var (_, media) = Load();
+            File.WriteAllText(media.FileAbbr, "# c\nHD\n");
+            Assert.Equal(new[] { "HD" }, media.ConfigFileAbbr());
+            Assert.Equal("# c\nHD\n", File.ReadAllText(media.FileAbbr));
+            Assert.False(File.Exists(media.FileAbbr + ".old"));
+        }
+
+        [Fact]
+        public void ConfigFilePatterns_CommentsOnly_IsEmpty()
+        {
+            var (_, media) = Load();
+            File.WriteAllText(media.FilePatterns, "# only\npatterns=(\n)\n");
+            Assert.Empty(media.ConfigFilePatterns()!);
+        }
+
+        [Fact]
+        public void ConfigFileAbbr_InvalidNewFormat_LogsAndGivesNull()
+        {
+            var (_, media) = Load();
+            File.WriteAllText(media.FileAbbr, "abbr=( 'x'\n");
+            Assert.Null(media.ConfigFileAbbr());
+            Assert.Contains(media.FileAbbr, _err.ToString());
+        }
+
+        [Fact]
+        public void ConfigFileDelete_NewFormat_DropsEmptyMatch()
+        {
+            var (_, media) = Load();
+            File.WriteAllText(media.FileDelete, "delete=( '' '~$' )\n");
+            Assert.Equal(new[] { "~$" }, media.ConfigFileDelete());
+            Assert.Contains("Ignoring deletion pattern that would match every file: ", _err.ToString());
+        }
+
+        [Fact]
+        public void ConfigFileTagFixes_ReadsTheNewFormat()
+        {
+            var (_, media) = Load();
+            File.WriteAllText(media.FileTags, "# c\ndeclare -A tagfixes=(\n  [favorite]='fav'\n  ['\\.\\.+']='.'\n)\n");
+            IReadOnlyDictionary<string, string>? fixes = media.ConfigFileTagFixes();
+            Assert.Equal("fav", fixes!["favorite"]);
+            Assert.Equal(".", fixes["\\.\\.+"]);
+        }
+
+        [Fact]
+        public void ConfigFileTagFixes_NewFormatWithoutDeclare_LogsAndGivesNull()
+        {
+            var (_, media) = Load();
+            File.WriteAllText(media.FileTags, "x\ntagfixes=([a]='b')\n");
+            Assert.Null(media.ConfigFileTagFixes());
+            Assert.Contains("Tag Fixes file is not a valid associative array: " + media.FileTags, _err.ToString());
         }
     }
 }
