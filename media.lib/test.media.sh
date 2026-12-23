@@ -178,6 +178,31 @@ AssertEqual "1|Movie [favorite 480p].mp4" "$(grep -c 'Tag Fixes file is not a va
 cp "$TMP/tagfixes.new" "$TAGFIXES_FILE"
 /bin/rm -f "$TAGFIXES_FILE.old"
 
+SetTestName "A symlinked data file stays a link, and its target is converted"
+WriteOldList
+mv "$OLDLIST" "$DATA/target.shdata"
+ln -s "$DATA/target.shdata" "$OLDLIST"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; echo "${#out[@]}"'
+AssertEqual "4|link|abbr=(" "$(tail -n1 <<< "$OUT")|$([[ -L "$OLDLIST" ]] && echo link)|$(sed -n 2p "$DATA/target.shdata")"
+/bin/rm -f "$OLDLIST" "$DATA/target.shdata" "$OLDLIST.old"
+
+SetTestName "A read-only list in a writable folder is not converted, and still reads"
+WriteOldList
+chmod a-w "$OLDLIST"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; echo "${#out[@]}"'
+chmod u+w "$OLDLIST"
+AssertEqual "4|HD|1" "$(tail -n1 <<< "$OUT")|$(sed -n 2p "$OLDLIST")|$(grep -c 'Cannot convert' <<< "$OUT")"
+
+SetTestName "An old dictionary file with only comments converts to an empty declare -A"
+OLDDICT="$DATA/dict.shdata"
+echo "# c" > "$OLDDICT"
+DataShell 'declare -A d; ReadDataDict "'"$OLDDICT"'" autotags d; echo "rc=$? ${#d[@]}"'
+AssertEqual "rc=0 0|# c|declare -A autotags=(|)" "$(tail -n1 <<< "$OUT")|$(paste -sd'|' "$OLDDICT")"
+
+SetTestName "media-fixtitle help shows the list entries, not the Bash syntax"
+RunMedia media-fixtitle -h
+AssertEqual "0|1" "$(grep -c 'abbr=(\|filler=(\|patterns=(\|delete=(' <<< "$OUT")|$(grep -c 'HD VHS DVD' <<< "$OUT")"
+
 # ---------- media-fixtags ----------
 # Every test file already has a resolution tag, so the resolution never has to be probed.
 

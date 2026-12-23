@@ -199,15 +199,27 @@ ConvertDataFile() {
         echo "$line"
       fi
     done < "$file" > "$tmp"
+    # No ( line: a file of only comments (or nothing) is an empty dictionary
+    $done || printf '%s\n' "declare -A $name=(" ")" >> "$tmp"
   fi
 
+  if [[ ! -w "$file" ]]; then
+    /bin/rm -f "$tmp"
+    LogError "Cannot convert $file to the new format: it cannot be written"
+    return 1
+  fi
   if [[ ! -e "$file.old" ]] && ! cp -p "$file" "$file.old" 2>/dev/null; then
     /bin/rm -f "$tmp"
     LogError "Cannot convert $file to the new format: cannot write $file.old"
     return 1
   fi
-  chmod --reference="$file" "$tmp" 2>/dev/null
-  mv -f "$tmp" "$file" 2>/dev/null || { /bin/rm -f "$tmp"; LogError "Cannot convert $file to the new format"; return 1; }
+  # Written in place, not moved over it: a link stays a link, and the owner, group and mode stay the same
+  if ! cat "$tmp" > "$file" 2>/dev/null; then
+    /bin/rm -f "$tmp"
+    LogError "Cannot convert $file to the new format (the original is $file.old)"
+    return 1
+  fi
+  /bin/rm -f "$tmp"
   # stderr: a conversion must not end up in the output of a command substitution
   Log "Data file converted to the new format: $file (the original is $file.old)" >&2
 }
