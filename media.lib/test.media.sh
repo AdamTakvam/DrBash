@@ -66,11 +66,11 @@ SetTestName "Installer writes the deletion patterns file: backup files (~), part
 source "$DRB_DATA/media-fixtitle-delete.shdata"
 AssertEqual "# Set of words or regex patterns that if matched in a media file's title will cause it to be deleted. This is usually only used for backup and temporary files.|2|~\$|\\.part\$" "$(head -n1 "$DRB_DATA/media-fixtitle-delete.shdata")|${#delete[@]}|${delete[0]}|${delete[1]}"
 
-SetTestName "Installer creates the tag fixes example: a comment and one fix"
-AssertEqual $'# Set of replacement patterns used to normalize media tags.\n([favorite]=\'fav\')' "$(cat "$TAGFIXES_FILE")"
+SetTestName "Installer writes the tag fixes example as Bash: a comment and declare -A tagfixes=(...)"
+AssertEqual $'# Set of replacement patterns used to normalize media tags.\ndeclare -A tagfixes=(\n  [favorite]=\'fav\'\n)' "$(cat "$TAGFIXES_FILE")"
 
-SetTestName "Installer creates the autotags file: a comment and ()"
-AssertEqual $'# Set of words or regex patterns that, if found in a media title, add the tag given as the value.\n()' "$(cat "$DRB_DATA/media-fixtags-autotags.shdata")"
+SetTestName "Installer writes the autotags file as Bash: a comment and an empty declare -A autotags=()"
+AssertEqual $'# Set of words or regex patterns that, if found in a media title, add the tag given as the value.\ndeclare -A autotags=(\n)' "$(cat "$DRB_DATA/media-fixtags-autotags.shdata")"
 
 SetTestName "Installer doesn't overwrite existing data files"
 echo "mine" > "$DRB_DATA/media-fixtitle-abbr.shdata"
@@ -149,6 +149,31 @@ SetTestName "WriteDataList keeps the comments on top and quotes the entries"
 printf '%s\n' '# head' 'old' > "$OLDLIST"
 DataShell 'list=(b "a'\''x"); WriteDataList "'"$OLDLIST"'" abbr list'
 AssertEqual "# head|abbr=(|  'b'|  'a'\''x'|)" "$(paste -sd'|' "$OLDLIST")"
+
+SetTestName "An old tag fixes file converts and still applies"
+cp "$TAGFIXES_FILE" "$TMP/tagfixes.new"
+printf '%s\n' '# c' '(' "  ['(^|\s)(favorite)(\s|\$)']='\1fav\3'" ')' > "$TAGFIXES_FILE"
+cp "$TAGFIXES_FILE" "$TMP/tagfixes.oldformat"
+NewMediaDir "Movie [favorite 1080p].mp4"
+RunMedia media-fixtags -y "Movie [favorite 1080p].mp4"
+AssertEqual "0 Movie [fav 1080p].mp4|declare -A tagfixes=(|same" "$RC $(ls)|$(sed -n 2p "$TAGFIXES_FILE")|$(cmp -s "$TAGFIXES_FILE.old" "$TMP/tagfixes.oldformat" && echo same)"
+
+SetTestName "A converted tag fixes file reads back the same in a fresh shell"
+AssertEqual '(^|\s)(favorite)(\s|$)=\1fav\3' "$(bash -c 'source "$1"; for k in "${!tagfixes[@]}"; do echo "$k=${tagfixes[$k]}"; done' _ "$TAGFIXES_FILE")"
+
+SetTestName "A dictionary file without declare -A is reported"
+echo "tagfixes=([a]='b')" > "$TAGFIXES_FILE"
+NewMediaDir "Movie [favorite 480p].mp4"
+RunMedia media-fixtags -y "Movie [favorite 480p].mp4"
+AssertEqual "1|Movie [favorite 480p].mp4" "$(grep -c 'Tag Fixes file is not a valid associative array' <<< "$OUT")|$(ls)"
+
+SetTestName "A new-format dictionary file with a syntax error is reported"
+printf '%s\n' "declare -A tagfixes=(" "  [bad" > "$TAGFIXES_FILE"
+NewMediaDir "Movie [favorite 480p].mp4"
+RunMedia media-fixtags -y "Movie [favorite 480p].mp4"
+AssertEqual "1|Movie [favorite 480p].mp4" "$(grep -c 'Tag Fixes file is not a valid associative array' <<< "$OUT")|$(ls)"
+cp "$TMP/tagfixes.new" "$TAGFIXES_FILE"
+/bin/rm -f "$TAGFIXES_FILE.old"
 
 # ---------- media-fixtags ----------
 # Every test file already has a resolution tag, so the resolution never has to be probed.

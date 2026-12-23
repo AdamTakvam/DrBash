@@ -332,36 +332,38 @@ ConfigFile_DELETE() {
 
 # Dictionary of patterns of often mistaken tags to their proper tag name
 # + $1 = The name of an associative array (declare -A) to load the tag fixes into
-# The file holds the right-hand side of an associative array declaration: ([regex]='replacement' ...)
-#   Lines starting with # are comments.
+# The file declares the dictionary: declare -A tagfixes=( [regex]='replacement' ... ). Lines starting with # are comments.
 ConfigFile_TAGFIXES() {
   local -n _out="$1"
 
   if [ ! -f "$FILE_TAGS" ]; then
     LogVerbose "Tag Fixes file does not exist. Creating default..."
-    printf '%s\n' "# Set of replacement patterns used to normalize media tags." "([favorite]='fav')" > "$FILE_TAGS"
+    printf '%s\n' "# Set of replacement patterns used to normalize media tags." "declare -A tagfixes=(" "  [favorite]='fav'" ")" > "$FILE_TAGS"
   fi
 
-  # Load the tagfixes data file.
-  # eval is what turns the text into array entries; a plain assignment would store the
-  #   whole file as a single value under key 0.
-  eval "_out=$(grep -Ev '^[[:space:]]*#' "$FILE_TAGS")" || { LogError "Tag Fixes file is not a valid associative array: $FILE_TAGS"; return 1; }
+  local -i rc
+  ReadDataDict "$FILE_TAGS" tagfixes _out; rc=$?
+  (( rc == 3 )) && LogError "Tag Fixes file is not a valid associative array: $FILE_TAGS"
+  (( rc )) && return 1
   LogVerbose "Tag Fixes: ${#_out[@]}"
 }
 
 # Dictionary of title patterns to tags: a file whose title matches a key gets the value added to its tags
 # + $1 = The name of an associative array (declare -A) to load the autotags into
-# The file holds the right-hand side of an associative array declaration: ([regex]='tag' ...)
+# The file declares the dictionary: declare -A autotags=( [regex]='tag' ... )
 #   Matching ignores case. Lines starting with # are comments.
 ConfigFile_AUTOTAGS() {
   local -n _out="$1"
 
   if [ ! -f "$FILE_AUTOTAGS" ]; then
     LogVerbose "Autotags file does not exist. Creating default..."
-    printf '%s\n' "# Set of words or regex patterns that, if found in a media title, add the tag given as the value." "()" > "$FILE_AUTOTAGS"
+    printf '%s\n' "# Set of words or regex patterns that, if found in a media title, add the tag given as the value." "declare -A autotags=(" ")" > "$FILE_AUTOTAGS"
   fi
 
-  eval "_out=$(grep -Ev '^[[:space:]]*#' "$FILE_AUTOTAGS")" || { LogError "Autotags file is not a valid associative array: $FILE_AUTOTAGS"; return 1; }
+  local -i rc
+  ReadDataDict "$FILE_AUTOTAGS" autotags _out; rc=$?
+  (( rc == 3 )) && LogError "Autotags file is not a valid associative array: $FILE_AUTOTAGS"
+  (( rc )) && return 1
   LogVerbose "Autotags: ${#_out[@]}"
 }
 

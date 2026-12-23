@@ -247,11 +247,11 @@ InstallMediaConfig() {
   # There's no sensible default for tags (they're whatever you made up), so this is just an example of the syntax
   [[ -e "$data/media-fixtags-tagfixes.shdata" ]] || printf '%s\n' \
     "# Set of replacement patterns used to normalize media tags." \
-    "([favorite]='fav')" > "$data/media-fixtags-tagfixes.shdata"
+    "declare -A tagfixes=(" "  [favorite]='fav'" ")" > "$data/media-fixtags-tagfixes.shdata"
 
   [[ -e "$data/media-fixtags-autotags.shdata" ]] || printf '%s\n' \
     "# Set of words or regex patterns that, if found in a media title, add the tag given as the value." \
-    "()" > "$data/media-fixtags-autotags.shdata"
+    "declare -A autotags=(" ")" > "$data/media-fixtags-autotags.shdata"
 }
 
 # The media module's .NET programs need the .NET 10 runtime.
