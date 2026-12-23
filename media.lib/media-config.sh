@@ -139,41 +139,185 @@ ReadDataFile() {
   readarray -t _lines < <(grep -Ev '^[[:space:]]*(#|$)' "$2")
 }
 
+# The data files are Bash scripts that assign one variable: a list (NAME=( ... )) or a dictionary (declare -A NAME=( ... )).
+# Files in the old format (one entry per line, or the bare ( ... ) of a dictionary) are converted on first read.
+
+# Single-quotes a value for a data file
+# + $1 = The value
+# - stdout = The value in single quotes ('\'' for each ')
+QuoteDataValue() {
+  local q="'\''"
+  printf "'%s'" "${1//\'/$q}"
+}
+
+# Tells whether a data file is in the old format: no line assigns the variable
+# + $1 = The data file
+# + $2 = The variable name
+# - Return 0 = old format, 1 = new format
+IsOldDataFile() {
+  ! grep -Eq "^[[:space:]]*(declare[[:space:]]+-A[[:space:]]+)?$2=\\(" "$1"
+}
+
+# Converts an old data file to the new format. The original stays as FILE.old (an existing FILE.old is kept).
+# + $1 = The data file
+# + $2 = The variable name
+# + $3 = list or dict
+# - Return 0 = converted (or already new), 1 = failed (logged)
+ConvertDataFile() {
+  local file="$1" name="$2" kind="$3"
+  IsOldDataFile "$file" "$name" || return 0
+
+  local tmp line
+  tmp="$(mktemp -p "$(dirname "$file")" .convert.XXXXXX 2>/dev/null)" || \
+    { LogError "Cannot convert $file to the new format: its folder cannot be written"; return 1; }
+
+  if [[ $kind == list ]]; then
+    local open=false
+    while IFS= read -r line || [[ $line ]]; do
+      if [[ $line =~ ^[[:space:]]*(#|$) ]]; then
+        if $open; then
+          [[ $line =~ ^[[:space:]]*$ ]] && echo || echo "  ${line#"${line%%[![:space:]]*}"}"
+        else
+          echo "$line"
+        fi
+      else
+        $open || { echo "$name=("; open=true; }
+        echo "  $(QuoteDataValue "$line")"
+      fi
+    done < "$file" > "$tmp"
+    $open || echo "$name=(" >> "$tmp"
+    echo ")" >> "$tmp"
+  else
+    local -A _check
+    eval "_check=$(grep -Ev '^[[:space:]]*#' "$file")" 2>/dev/null || { /bin/rm -f "$tmp"; return 1; }
+    local done=false
+    while IFS= read -r line || [[ $line ]]; do
+      if ! $done && [[ $line =~ ^[[:space:]]*\( ]]; then
+        echo "declare -A $name=(${line#*\(}"
+        done=true
+      else
+        echo "$line"
+      fi
+    done < "$file" > "$tmp"
+  fi
+
+  if [[ ! -e "$file.old" ]] && ! cp -p "$file" "$file.old" 2>/dev/null; then
+    /bin/rm -f "$tmp"
+    LogError "Cannot convert $file to the new format: cannot write $file.old"
+    return 1
+  fi
+  chmod --reference="$file" "$tmp" 2>/dev/null
+  mv -f "$tmp" "$file" 2>/dev/null || { /bin/rm -f "$tmp"; LogError "Cannot convert $file to the new format"; return 1; }
+  # stderr: a conversion must not end up in the output of a command substitution
+  Log "Data file converted to the new format: $file (the original is $file.old)" >&2
+}
+
+# Reads a list data file (NAME=( ... )) into an array. An old file is converted first.
+# + $1 = The data file
+# + $2 = The variable name in the file
+# + $3 = The name of the array to fill
+# - Return 0 = OK, 1 = not found, 2 = cannot be read, 3 = not a valid list
+ReadDataList() {
+  local _file="$1" _name="$2"
+  local -n _list="$3"
+  [[ -f "$_file" ]] || { LogError "Configuration file not found: $_file"; return 1; }
+  [[ -r "$_file" ]] || { LogError "Configuration file cannot be read: $_file"; return 2; }
+
+  if IsOldDataFile "$_file" "$_name" && ! ConvertDataFile "$_file" "$_name" list; then
+    ReadDataFile _list "$_file"
+    return 0
+  fi
+
+  _ReadDataVar "$_file" "$_name" a _list
+}
+
+# Reads a dictionary data file (declare -A NAME=( ... )) into an associative array. An old file is converted first.
+# + $1 = The data file
+# + $2 = The variable name in the file
+# + $3 = The name of the associative array to fill
+# - Return 0 = OK, 1 = not found, 2 = cannot be read, 3 = not a valid associative array
+ReadDataDict() {
+  local _file="$1" _name="$2"
+  local -n _dict="$3"
+  [[ -f "$_file" ]] || { LogError "Configuration file not found: $_file"; return 1; }
+  [[ -r "$_file" ]] || { LogError "Configuration file cannot be read: $_file"; return 2; }
+
+  if IsOldDataFile "$_file" "$_name" && ! ConvertDataFile "$_file" "$_name" dict; then
+    # Not converted: read it the old way
+    local -A _old
+    eval "_old=$(grep -Ev '^[[:space:]]*#' "$_file")" 2>/dev/null || return 3
+    local _k
+    _dict=()
+    for _k in "${!_old[@]}"; do _dict["$_k"]="${_old[$_k]}"; done
+    return 0
+  fi
+
+  _ReadDataVar "$_file" "$_name" A _dict
+}
+
+# Sources a data file in a subshell and copies its variable to the caller. Nothing else in the file can touch the caller.
+# + $1 = The data file
+# + $2 = The variable name in the file
+# + $3 = a (list) or A (dictionary)
+# + $4 = The name of the array to fill
+# - Return 0 = OK, 3 = the file failed or the variable isn't that kind of array
+_ReadDataVar() {
+  local _f="$1" _n="$2" _kind="$3"
+  local -n _target="$4"
+  local _decl
+  _decl="$(bash -c 'source "$1" >/dev/null 2>&1 </dev/null || exit 3; declare -p "$2" 2>/dev/null' _ "$_f" "$_n")" || return 3
+  [[ $_decl == "declare -$_kind"*" $_n=("* || $_decl == "declare -$_kind"*" $_n=()" ]] || return 3
+  local -$_kind _copy
+  eval "_copy=${_decl#*$_n=}"
+  _target=()
+  local _k
+  for _k in "${!_copy[@]}"; do _target["$_k"]="${_copy[$_k]}"; done
+}
+
+# Writes a list data file: the comment lines of the current file on top, then NAME=( one quoted entry per line )
+# + $1 = The data file
+# + $2 = The variable name
+# + $3 = The name of the array to write
+WriteDataList() {
+  local file="$1" name="$2"
+  local -n _entries="$3"
+  local text entry
+  [[ -f "$file" ]] && text="$(grep -E '^[[:space:]]*#' "$file")"
+  {
+    [[ $text ]] && printf '%s\n' "$text"
+    echo "$name=("
+    for entry in "${_entries[@]}"; do echo "  $(QuoteDataValue "$entry")"; done
+    echo ")"
+  } > "$file"
+}
+
 # Common capitalized initialisms used in media filenames
-# Data files contain only one entry per line; lines starting with # are comments
+# The data file assigns the list: abbr=( 'HD' ... ). Lines starting with # are comments
 # Abbreviations should be capitalized exactly how you want to see them (e.g TX for Texas)
 ConfigFile_ABBR() {
   local -n _out="$1"
-  [[ -f "$FILE_ABBR" ]] || { LogError "Configuration file not found: $FILE_ABBR"; return 1; }
-  [[ -r "$FILE_ABBR" ]] || { LogError "Configuration file cannot be read: $FILE_ABBR"; return 2; }
-  ReadDataFile _out "$FILE_ABBR"
+  ReadDataList "$FILE_ABBR" abbr _out || return
 }
 
 # Filler words are words like: a, in, to, it
 # If you prefer having every word capitalized, then don't include any filler words
 ConfigFile_FILLER() {
   local -n _out="$1"
-  [[ -f "$FILE_FILLER" ]] || { LogError "Configuration file not found: $FILE_FILLER"; return 1; }
-  [[ -r "$FILE_FILLER" ]] || { LogError "Configuration file cannot be read: $FILE_FILLER"; return 2; }
-  ReadDataFile _out "$FILE_FILLER"
+  ReadDataList "$FILE_FILLER" filler _out || return
 }
 
 # Trim patterns are extended regular expressions. All text matching any of these patters is removed from the title only (not tags)
 # TRIMPATTERNS is not a read-only value because the user can supplement it via cli parameters.
 ConfigFile_PATTERNS() {
   local -n _out="$1"
-  [[ -f "$FILE_PATTERNS" ]] || { LogError "Configuration file not found: $FILE_PATTERNS"; return 1; }
-  [[ -r "$FILE_PATTERNS" ]] || { LogError "Configuration file cannot be read: $FILE_PATTERNS"; return 2; }
-  ReadDataFile _out "$FILE_PATTERNS"
+  ReadDataList "$FILE_PATTERNS" patterns _out || return
 }
 
 # DELETEPATTERNS is a collection of regexes run (grep'd) on the full filename.
 # Any filename that matches one of these patterns gets marked for deletion
 ConfigFile_DELETE() {
   local -n _out="$1"
-  [[ -f "$FILE_DELETE" ]] || { LogError "Configuration file not found: $FILE_DELETE"; return 1; }
-  [[ -r "$FILE_DELETE" ]] || { LogError "Configuration file cannot be read: $FILE_DELETE"; return 2; }
-  ReadDataFile _out "$FILE_DELETE"
+  ReadDataList "$FILE_DELETE" delete _out || return
 
   # A pattern that matches an empty string (e.g. "()" or ".*") matches every file name. Drop it.
   local i

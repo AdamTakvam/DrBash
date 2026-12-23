@@ -22,8 +22,8 @@ export DRB_DATA="$TMP/data"
 mkdir -p "$DRB_DATA"
 touch "$DRB_DATA/global.conf" "$DRB_DATA/media-scripts.conf"
 
-# Load the installer's function without running the installer
-eval "$(sed -n '/^InstallMediaConfig()/,/^}/p' "$REPO/install.sh")"
+# Load the installer's functions without running the installer
+eval "$(sed -n '/^WriteMediaList()/,/^}/p;/^InstallMediaConfig()/,/^}/p' "$REPO/install.sh")"
 
 TAGFIXES_FILE="$DRB_DATA/media-fixtags-tagfixes.shdata"
 
@@ -51,19 +51,20 @@ NormalizeTitle() {
 
 InstallMediaConfig
 
-SetTestName "Installer creates the filler word list: a comment, then one word per line"
-readarray -t words < "$DRB_DATA/media-fixtitle-filler.shdata"
-AssertEqual "29|# Set of words that should appear in lowercase in media titles.|a|out" "${#words[@]}|${words[0]}|${words[1]}|${words[-1]}"
+SetTestName "Installer writes the filler word list as Bash: a comment, then filler=(...)"
+source "$DRB_DATA/media-fixtitle-filler.shdata"
+AssertEqual "# Set of words that should appear in lowercase in media titles.|28|a|out" "$(head -n1 "$DRB_DATA/media-fixtitle-filler.shdata")|${#filler[@]}|${filler[0]}|${filler[-1]}"
 
-SetTestName "Installer creates the abbreviation list: a comment, then one word per line"
-readarray -t words < "$DRB_DATA/media-fixtitle-abbr.shdata"
-AssertEqual "# Set of abbreviations or other words that should appear in all caps in media titles.|HD VHS DVD HD-DVD VOD PG PG-13 XXX" "${words[0]}|${words[*]:1}"
+SetTestName "Installer writes the abbreviation list as Bash: a comment, then abbr=(...)"
+source "$DRB_DATA/media-fixtitle-abbr.shdata"
+AssertEqual "# Set of abbreviations or other words that should appear in all caps in media titles.|HD VHS DVD HD-DVD VOD PG PG-13 XXX" "$(head -n1 "$DRB_DATA/media-fixtitle-abbr.shdata")|${abbr[*]}"
 
-SetTestName "Installer creates the removal patterns file: a comment and ()"
-AssertEqual $'# Set of words or regex patterns that will be removed from media titles.\n()' "$(cat "$DRB_DATA/media-fixtitle-patterns.shdata")"
+SetTestName "Installer writes the removal patterns file: a comment and an empty patterns=()"
+AssertEqual $'# Set of words or regex patterns that will be removed from media titles.\npatterns=(\n)' "$(cat "$DRB_DATA/media-fixtitle-patterns.shdata")"
 
-SetTestName "Installer creates the deletion patterns file: a comment, backup files (~), partial downloads (.part)"
-AssertEqual "# Set of words or regex patterns that if matched in a media file's title will cause it to be deleted. This is usually only used for backup and temporary files."$'\n~$\n\\.part$' "$(cat "$DRB_DATA/media-fixtitle-delete.shdata")"
+SetTestName "Installer writes the deletion patterns file: backup files (~), partial downloads (.part)"
+source "$DRB_DATA/media-fixtitle-delete.shdata"
+AssertEqual "# Set of words or regex patterns that if matched in a media file's title will cause it to be deleted. This is usually only used for backup and temporary files.|2|~\$|\\.part\$" "$(head -n1 "$DRB_DATA/media-fixtitle-delete.shdata")|${#delete[@]}|${delete[0]}|${delete[1]}"
 
 SetTestName "Installer creates the tag fixes example: a comment and one fix"
 AssertEqual $'# Set of replacement patterns used to normalize media tags.\n([favorite]=\'fav\')' "$(cat "$TAGFIXES_FILE")"
@@ -77,6 +78,77 @@ InstallMediaConfig
 AssertEqual "mine" "$(cat "$DRB_DATA/media-fixtitle-abbr.shdata")"
 rm "$DRB_DATA/media-fixtitle-abbr.shdata"
 InstallMediaConfig
+
+# ---------- Data file format ----------
+
+# Runs Bash code with the Dr. Bash libraries loaded (media-config.sh among them). Output in $OUT, return code in $RC.
+DataShell() {
+  OUT="$(bash -c 'source "$DRB_LIB/drbash.sh"; '"$1" 2>&1)"
+  RC=$?
+}
+
+DATA="$TMP/datafiles"
+mkdir -p "$DATA"
+OLDLIST="$DATA/old.shdata"
+WriteOldList() {
+  /bin/rm -f "$OLDLIST" "$OLDLIST.old"
+  printf '%s\n' '# head' 'HD' "don't" '\bhd\s' '# mid' '  VHS' > "$OLDLIST"
+}
+
+SetTestName "ReadDataList converts an old list and reads the entries"
+WriteOldList
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; rc=$?; printf "%s|" "$rc" "${#out[@]}" "${out[1]}" "${out[2]}" "${out[3]}"'
+AssertSubstring "0|4|don't|\bhd\s|  VHS|" "$OUT"
+
+SetTestName "ReadDataList logs the conversion"
+AssertSubstring "converted" "$OUT"
+
+SetTestName "A converted list keeps its comments where they were"
+AssertEqual "# head|abbr=(|  'HD'|  'don'\''t'|  '\bhd\s'|  # mid|  '  VHS'|)" "$(paste -sd'|' "$OLDLIST")"
+
+SetTestName "A converted list keeps the original as FILE.old"
+AssertEqual $'# head\nHD\ndon\'t\n\\bhd\\s\n# mid\n  VHS' "$(cat "$OLDLIST.old")"
+
+SetTestName "A converted list reads back the same in a fresh shell"
+AssertEqual $'HD\ndon\'t\n\\bhd\\s\n  VHS' "$(bash -c 'source "$1"; printf "%s\n" "${abbr[@]}"' _ "$OLDLIST")"
+
+SetTestName "ReadDataList doesn't convert a new file again"
+echo "first" > "$OLDLIST.old"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; echo "${#out[@]}"'
+AssertEqual "4|first|0" "$(tail -n1 <<< "$OUT")|$(cat "$OLDLIST.old")|$(grep -c converted <<< "$OUT")"
+
+SetTestName "An existing .old is kept, and the conversion still happens"
+WriteOldList
+echo "keep" > "$OLDLIST.old"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out'
+AssertEqual "keep|abbr=(" "$(cat "$OLDLIST.old")|$(sed -n 2p "$OLDLIST")"
+
+SetTestName "A list that can't be written still reads, and the error is logged"
+WriteOldList
+chmod a-w "$OLDLIST" "$DATA"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; rc=$?; printf "%s|" "$rc" "${#out[@]}" "${out[3]}"'
+chmod u+w "$OLDLIST" "$DATA"
+AssertEqual "0|4|  VHS||1|HD" "$(tail -n1 <<< "$OUT")|$(grep -c 'Cannot convert' <<< "$OUT")|$(sed -n 2p "$OLDLIST")"
+
+SetTestName "A comments-only list is empty, and converts to an empty array"
+/bin/rm -f "$OLDLIST" "$OLDLIST.old"
+echo "# only" > "$OLDLIST"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; echo "${#out[@]}"'
+AssertEqual "0|# only|abbr=(|)" "$(tail -n1 <<< "$OUT")|$(paste -sd'|' "$OLDLIST")"
+
+SetTestName "ReadDataList reports a missing file"
+DataShell 'ReadDataList "'"$DATA"'/missing.shdata" abbr out; echo "rc=$?"'
+AssertEqual "1|1" "$(grep -c "Configuration file not found: $DATA/missing.shdata" <<< "$OUT")|$(grep -c 'rc=1' <<< "$OUT")"
+
+SetTestName "ReadDataList reports a new-format file with a syntax error and returns 3"
+printf '%s\n' "abbr=(" "  'x'" > "$OLDLIST"
+DataShell 'ReadDataList "'"$OLDLIST"'" abbr out; echo "rc=$?"'
+AssertSubstring "rc=3" "$OUT"
+
+SetTestName "WriteDataList keeps the comments on top and quotes the entries"
+printf '%s\n' '# head' 'old' > "$OLDLIST"
+DataShell 'list=(b "a'\''x"); WriteDataList "'"$OLDLIST"'" abbr list'
+AssertEqual "# head|abbr=(|  'b'|  'a'\''x'|)" "$(paste -sd'|' "$OLDLIST")"
 
 # ---------- media-fixtags ----------
 # Every test file already has a resolution tag, so the resolution never has to be probed.

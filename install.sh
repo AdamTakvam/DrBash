@@ -178,6 +178,22 @@ declare -r OLD_BASHRC_MARKER="# Dr. Bash (added by the installer)"
 # Creates the media module's data files, skipping any that already exist.
 # Line 1 of each is a comment saying what the file is for (the scripts skip # lines).
 # The lists are one entry per line: media-config.sh reads them with ReadDataFile().
+# Writes a media list data file: the comment, then NAME=( one single-quoted entry per line )
+# + $1 = The file
+# + $2 = The variable name
+# + $3 = The comment line
+# + $4... = The entries
+WriteMediaList() {
+  local file="$1" name="$2" comment="$3" entry q="'\''"
+  shift 3
+  {
+    echo "$comment"
+    echo "$name=("
+    for entry in "$@"; do printf "  '%s'\n" "${entry//\'/$q}"; done
+    echo ")"
+  } > "$file"
+}
+
 InstallMediaConfig() {
   local data="${DRB_DATA%/}"
 
@@ -212,24 +228,21 @@ InstallMediaConfig() {
     echo "#DRB_MEDIA_GROUP=users"
   } > "$data/media-scripts.conf"
 
-  [[ -e "$data/media-fixtitle-abbr.shdata" ]] || printf '%s\n' \
+  # The data files are Bash: each one assigns one list, one quoted entry per line.
+  [[ -e "$data/media-fixtitle-abbr.shdata" ]] || WriteMediaList "$data/media-fixtitle-abbr.shdata" abbr \
     "# Set of abbreviations or other words that should appear in all caps in media titles." \
-    HD VHS DVD HD-DVD VOD PG PG-13 XXX > "$data/media-fixtitle-abbr.shdata"
+    HD VHS DVD HD-DVD VOD PG PG-13 XXX
 
-  [[ -e "$data/media-fixtitle-filler.shdata" ]] || printf '%s\n' \
+  [[ -e "$data/media-fixtitle-filler.shdata" ]] || WriteMediaList "$data/media-fixtitle-filler.shdata" filler \
     "# Set of words that should appear in lowercase in media titles." \
-    a an the and but or nor for so yet as at by in of on per to up via with from into onto upon over off out \
-    > "$data/media-fixtitle-filler.shdata"
+    a an the and but or nor for so yet as at by in of on per to up via with from into onto upon over off out
 
-  [[ -e "$data/media-fixtitle-delete.shdata" ]] || printf '%s\n' \
+  [[ -e "$data/media-fixtitle-delete.shdata" ]] || WriteMediaList "$data/media-fixtitle-delete.shdata" delete \
     "# Set of words or regex patterns that if matched in a media file's title will cause it to be deleted. This is usually only used for backup and temporary files." \
-    '~$' \
-    '\.part$' \
-    > "$data/media-fixtitle-delete.shdata"
+    '~$' '\.part$'
 
-  [[ -e "$data/media-fixtitle-patterns.shdata" ]] || printf '%s\n' \
-    "# Set of words or regex patterns that will be removed from media titles." \
-    "()" > "$data/media-fixtitle-patterns.shdata"
+  [[ -e "$data/media-fixtitle-patterns.shdata" ]] || WriteMediaList "$data/media-fixtitle-patterns.shdata" patterns \
+    "# Set of words or regex patterns that will be removed from media titles."
 
   # There's no sensible default for tags (they're whatever you made up), so this is just an example of the syntax
   [[ -e "$data/media-fixtags-tagfixes.shdata" ]] || printf '%s\n' \
