@@ -202,12 +202,26 @@ namespace DrMedia.FindVideo.Tests
         }
 
         [Fact]
-        public void Search_SkipsLinksAndFindsHiddenFiles()
+        public void Search_SkipsLinksAndHiddenFilesAndFolders()
         {
             CreateFiles();
+            Directory.CreateDirectory(Path.Combine(Root, ".trash", "sub"));
+            File.WriteAllText(Path.Combine(Root, ".trash", "sub", "witch t.mp4"), string.Empty);
+            File.WriteAllText(Path.Combine(Root, "Narnia", ".witch n.mp4"), string.Empty);
             Run("-d=" + Root, "-I", "witch");
-            Assert.Contains(Root + "/.hidden witch.mp4\n", _out.ToString(), StringComparison.Ordinal);
-            Assert.DoesNotContain("link witch", _out.ToString(), StringComparison.Ordinal);
+            Assert.Equal(Root + "/Narnia/witch's lair.mp4\n" + Root + "/The Lion, The Witch [fantasy].mp4\n",
+                _out.ToString().Substring(_out.ToString().IndexOf('\n') + 1));
+        }
+
+        [Fact]
+        public void Search_HiddenSearchFolder_IsSearched()
+        {
+            // Only hidden names under the search folder are left out (Bash: find -mindepth 1).
+            string hidden = Path.Combine(Root, ".x");
+            Directory.CreateDirectory(hidden);
+            File.WriteAllText(Path.Combine(hidden, "witch.mp4"), string.Empty);
+            Run("-d=" + hidden, "-I", "witch");
+            Assert.Contains(hidden + "/witch.mp4\n", _out.ToString(), StringComparison.Ordinal);
         }
 
         [Fact]

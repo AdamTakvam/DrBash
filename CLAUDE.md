@@ -183,7 +183,9 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - The Bash globals are fields; `x` shows and sets them by their Bash names in `declare -p` format (it does not create
   variables). Test hooks (internal): HasSudo, CanSudo, CanRun. `FindVideo.Tests/Expected/` holds findvideo.sh output for
   the files in `FindVideoTests.CreateFiles` (searches, a whole interactive session with piped input, -h, the prompt help).
-- Search: `find -type f | grep -Ei "^.*/[^/]*${FormatRegex}[^/]*$"` with ExtendedRegex; hidden files yes, symlinks no.
+- Search: `find -type f | grep -Ei "^.*/[^/]*${FormatRegex}[^/]*$"` with ExtendedRegex; symlinks no.
+  Hidden files and everything in hidden folders under the search folder are left out (the owner, 2026-12-22; both:
+  `find ROOT -mindepth 1 -name '.*' -prune -o -type f -print`; a hidden search folder itself is still searched).
   Sort as glibc `sort` in en_US (`SortCompare`: culture compare with IgnoreSymbols, ties by the full compare): checked.
 - Prompt parameters: `ShellSyntax.SplitWords` (as `eval`: quotes, backslashes, $NAME, ~; no commands or globs).
 - p/o: ffprobe; FormatMediaProperties gives the text that is colored as one block (as Bash).
@@ -198,10 +200,12 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   backslashes (Log halved them; the port shows what to type); `tabs 4` wrote codes into pipes (now only on a terminal).
 - Kept as in Bash: the first p group is an empty group when the first duration is over 2 s (a blank line, and red is
   skipped, so the first color is green); `refreshResults` is never cleared (every redisplay searches again, so r refreshes);
-  the help mentions `--version`, which is not an option (a warning); EditorLine writes its line break in quiet mode too.
+  EditorLine writes its line break in quiet mode too.
 - Small differences: e (edit) writes a blank line before each file (EditorLine), Bash one blank line for all; prompts
   (delete, overwrite, w) go to stderr (Input.ReadChar); the n command says that it is not implemented.
 - RadLine writes a space after the prompt: ConsoleTerminal removes one trailing space (tested in a pty).
+- 2026-12-22 (the owner): the help no longer shows `findvideo --version` (both). The version belongs to
+  `drbashctl -v|--version` (GetDrBashVersion, DRBASH_VERSION in lib/config.sh).
 - Decided by the owner (2026-12-09), fixed in findvideo.sh and the port:
   (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
   (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).

@@ -171,6 +171,7 @@ FormatRegex() {
 SearchFiles() {
   local -n results="$1"
 
+  # Hidden files, and everything in hidden folders under MEDIA_ROOT, are left out (-name '.*' -prune).
   local searchTerm="${SEARCHTERMS[0]}"
   if [[ -n "$searchTerm" ]]; then
     LogVerbose "Searching for: \"$searchTerm\""
@@ -179,15 +180,15 @@ SearchFiles() {
 
     if (( oldSearch )); then
       if (( $searchSubs )); then
-        IFS=$'\n' results="$(find "$MEDIA_ROOT" -type f -regextype egrep -iregex "$searchTerm" 2>/dev/null)"
+        IFS=$'\n' results="$(find "$MEDIA_ROOT" -mindepth 1 -regextype egrep -name '.*' -prune -o -type f -iregex "$searchTerm" -print 2>/dev/null)"
       else
-        IFS=$'\n' results="$(find "$MEDIA_ROOT" -maxdepth 1 -type f -regextype egrep -iregex "$searchTerm" 2>/dev/null)"
+        IFS=$'\n' results="$(find "$MEDIA_ROOT" -mindepth 1 -maxdepth 1 -regextype egrep -name '.*' -prune -o -type f -iregex "$searchTerm" -print 2>/dev/null)"
       fi
     else
       if (( $searchSubs )); then
-        IFS=$'\n' videos=($(find "${MEDIA_ROOT}" -type f | grep -Ei "^.*/[^/]*${searchTerm}[^/]*$"))
+        IFS=$'\n' videos=($(find "${MEDIA_ROOT}" -mindepth 1 -name '.*' -prune -o -type f -print | grep -Ei "^.*/[^/]*${searchTerm}[^/]*$"))
       else
-        IFS=$'\n' videos=($(find "${MEDIA_ROOT}" -maxdepth 1 -type f | grep -Ei "^.*/[^/]*${searchTerm}[^/]*$"))
+        IFS=$'\n' videos=($(find "${MEDIA_ROOT}" -mindepth 1 -maxdepth 1 -name '.*' -prune -o -type f -print | grep -Ei "^.*/[^/]*${searchTerm}[^/]*$"))
       fi
     fi
 

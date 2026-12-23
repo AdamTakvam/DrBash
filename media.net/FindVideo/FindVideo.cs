@@ -164,7 +164,6 @@ namespace DrMedia.FindVideo
             _log.Log("This command plays nice with output redirection. So don't be afraid to redirect the output.");
             _log.Log();
             _log.LogTable(Logger.Header("Usage:") + "\t" + AppName + " [FLAGS] [OPTIONS] PATTERN...\n" +
-                "  \t" + AppName + " --version\n" +
                 "  \t" + AppName + " -h");
             _log.Log();
             _log.LogHeader("FLAGS:");
@@ -348,7 +347,8 @@ namespace DrMedia.FindVideo
             return result != 0 ? result : string.CompareOrdinal(a, b);
         }
 
-        // find ROOT [-maxdepth 1] -type f: regular files, hidden ones too; symbolic links are not files and are not followed.
+        // find ROOT -mindepth 1 [-maxdepth 1] -name '.*' -prune -o -type f -print: regular files, without hidden files and
+        // hidden folders under ROOT (ROOT itself may be hidden); symbolic links are not files and are not followed.
         private static IEnumerable<string> FindFiles(string root, bool recursive)
         {
             var options = new EnumerationOptions
@@ -361,8 +361,9 @@ namespace DrMedia.FindVideo
             return new FileSystemEnumerable<string>(root, (ref FileSystemEntry entry) => entry.ToSpecifiedFullPath(), options)
             {
                 ShouldIncludePredicate = (ref FileSystemEntry entry) =>
-                    !entry.IsDirectory && (entry.Attributes & FileAttributes.ReparsePoint) == 0,
-                ShouldRecursePredicate = (ref FileSystemEntry entry) => (entry.Attributes & FileAttributes.ReparsePoint) == 0,
+                    !entry.IsDirectory && (entry.Attributes & FileAttributes.ReparsePoint) == 0 && !entry.FileName.StartsWith(".", StringComparison.Ordinal),
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                    (entry.Attributes & FileAttributes.ReparsePoint) == 0 && !entry.FileName.StartsWith(".", StringComparison.Ordinal),
             };
         }
 

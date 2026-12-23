@@ -10,7 +10,6 @@ Searching recursively in: {ROOT}/
 {ROOT}/applepie.mp4
 {ROOT}/Apple pie.mp4
 {ROOT}/éclair a.mp4
-{ROOT}/.hidden witch.mp4
 {ROOT}/Narnia/Prince Caspian [fantasy].mp4
 {ROOT}/Narnia/sub/dawn treader [x].mkv
 {ROOT}/Narnia/witch's lair.mp4

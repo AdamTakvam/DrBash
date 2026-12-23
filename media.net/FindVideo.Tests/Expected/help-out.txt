@@ -3,7 +3,6 @@ Additional actions are available in interactive mode (default if output not redi
 This command plays nice with output redirection. So don't be afraid to redirect the output.
 
 [1;37mUsage:[0m  findvideo.net [FLAGS] [OPTIONS] PATTERN...
-        findvideo.net --version
         findvideo.net -h
 
 [1;37mFLAGS:[0m

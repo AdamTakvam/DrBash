@@ -1,15 +1,13 @@
 Searching recursively in: {ROOT}/
 [1;37m
 Matches:[0m
-0) .hidden witch.mp4
-1) [1;34mNarnia[0m/witch's lair.mp4
-2) The Lion, The Witch [fantasy].mp4
+0) [1;34mNarnia[0m/witch's lair.mp4
+1) The Lion, The Witch [fantasy].mp4
 
 [1;37m
 Matches:[0m
-0) .hidden witch.mp4
-1) [1;34mNarnia[0m/witch's lair.mp4
-2) The Lion, The Witch [fantasy].mp4
+0) [1;34mNarnia[0m/witch's lair.mp4
+1) The Lion, The Witch [fantasy].mp4
 
 Performed incremental filter and am left with 1 matches.
 [1;37m

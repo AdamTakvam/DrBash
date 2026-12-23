@@ -10,7 +10,6 @@ Searching  in: {ROOT}/
 {ROOT}/applepie.mp4
 {ROOT}/Apple pie.mp4
 {ROOT}/éclair a.mp4
-{ROOT}/.hidden witch.mp4
 {ROOT}/The Lion, The Witch [fantasy].mp4
 {ROOT}/_under.mp4
 {ROOT}/zebra.mp4
