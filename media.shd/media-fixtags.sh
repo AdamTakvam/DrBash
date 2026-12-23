@@ -101,7 +101,7 @@ AutoTags() {
   for pattern in "${!AUTOTAGS[@]}"; do
     [[ "$title" =~ $pattern ]] && found+=("${AUTOTAGS[$pattern]}")
   done
-  $restore
+  eval "$restore"
   local IFS=' '
   echo -n "${found[*]}"
 }
