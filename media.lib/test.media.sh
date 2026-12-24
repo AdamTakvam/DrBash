@@ -472,10 +472,10 @@ bash "$REPO/system.shd/drbashctl.sh" upper 4K </dev/null >/dev/null 2>&1
 AssertEqual "# Set of abbreviations or other words that should appear in all caps in media titles.|4K DVD HD HD-DVD PG PG-13 VHS VOD XXX" "$(head -n1 "$ABBR_FILE")|$(bash -c 'source "$1"; echo "${abbr[*]}"' _ "$ABBR_FILE")"
 
 SetTestName "drbashctl converts an old list when it adds a word"
-printf '%s\n' '# old' 'HD' "don't" > "$ABBR_FILE"
+printf '%s\n' '# old' 'HD' "Don't" > "$ABBR_FILE"
 /bin/rm -f "$ABBR_FILE.old"
 bash "$REPO/system.shd/drbashctl.sh" upper 4K </dev/null >/dev/null 2>&1
-AssertEqual "# old|abbr=(|  '4K'|  'don'\''t'|  'HD'|)|# old HD don't" "$(paste -sd'|' "$ABBR_FILE")|$(paste -sd' ' "$ABBR_FILE.old")"
+AssertEqual "# old|abbr=(|  '4K'|  'Don'\''t'|  'HD'|)|# old HD Don't" "$(paste -sd'|' "$ABBR_FILE")|$(paste -sd' ' "$ABBR_FILE.old")"
 cp "$TMP/abbr.bak" "$ABBR_FILE"
 /bin/rm -f "$ABBR_FILE.old"
 
