@@ -218,6 +218,33 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   (c) "Unsufficient permissions" is now "Insufficient" (both).
   In the port, `-dfoo` (no =) is an invalid-parameter warning; in Bash, `-d*` takes it as the path "-dfoo" (an error).
 
+### media script fixes in Bash (2026-12-24, the owner: "fix what you can fix"); the port must match
+- Tests: `media.lib/test.media.sh` ("videoinfo, videocomp, media-merge, process-media" and "prompts and odd names").
+- `-v`, `-vv`, `-q`: every script that sources drbash.sh ignored them since October 2025 (`media-fixtitle -vv` really renamed,
+  `trashcan -vv` really deleted): the `=` loader (cli.sh) gives the loaded file `^^^sourced^^^` instead of the script's command line.
+  Fixed 2026-12-25 (the owner) in drbash.sh, which now calls `_ParseCLI "$@"` itself; scripts must not call it. A script that uses these
+  letters for something else sources `drbash.sh ""` (`drbashctl -v`). Tests: lib/test.logging.sh. They also count
+  inside combined flags in every script (`-rvv` simulates; before, `trashcan -rvv` deleted): `_ParseCLI` with `IsSimpleFlagParam` (cli.sh).
+  Parameter parsing belongs in the framework, never in one script (the owner). In Dr. Bash, `--` always means "read the rest of the
+  parameters from stdin" and must be the last parameter, never "end of flags". trashcan.sh was the last script with the
+  GNU meaning; it now uses `ParseParameters` (its first caller). Parameters from stdin count like the command line, also `-vv`
+  (`ParseParameters` calls `_ParseCLI`), and an unbalanced quote on stdin is an error (before, the list was cut short).
+- trashcan (the owner's rules, 2026-12-25): `-r` does the same as `rm -r`, without a search (tests compare with the real rm; before, it
+  deleted everything with that name at any depth). `-s` searches all folders below: files only, with `-rs` also folders, with `-ds` only
+  empty ones. It asks Y/n/v first; v and `-v` ask for each one; `-f` and `-q` don't ask; no answer (no terminal) deletes nothing. A search
+  stays on one filesystem (`find -xdev`): the rclone cloud drives in ~ made it look like a hang. `-r "*.txt"` says how many more there are
+  below. An existing name is always literal: `[tags]` in names were taken as a pattern, so findvideo fell back to `/bin/rm` for tagged files.
+  Not fixed: `Log "-x..."` (first word like an unknown option) calls itself forever; don't start a message with a flag.
+- `LogParamsCase` gives an extended glob, so it matches.
+- `SplitMediaName` (media-config.sh) splits TITLE [TAGS].EXT for media-fixtitle and media-fixtags, without globbing.
+- media-fixtitle: N and Q at the delete prompt work as n and q; a simulation asks and counts nothing; a cancelled edit renames nothing.
+- media-fixtags: a resolution is a whole tag (`4kids` is not); `-r` replaces it and puts it last; exit 1 if a file failed.
+- media-merge: FILE works (and skips the junk question); an unknown name stops it; extensions in any case; junk is files only,
+  never folders or media files; -vv only lists.
+- process-media: -s, -st and -vv change nothing (no chown, chmodt or merge); -y and -r go to media-fixtags only.
+- The scripts work on the current folder, never on DRB_MEDIA_STAGING; the help now says so.
+- Not fixed in Bash: tag fixes and autotags run in hash order (a Bash associative array has no order). The port uses the file order.
+
 ### playlist.sh port (`media.net/Lib/Playlist.cs`, class `Playlist`)
 - PLAYLIST_STRICT/TITLE/FILE/WINFILE are properties (the first three start from the environment). Files and maps are
   collections, not array names. `_GetShareMap` is `GetShareMap`; the smb.conf path is a constructor parameter (tests).
