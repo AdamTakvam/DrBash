@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -52,6 +53,11 @@ namespace DrDotNet.Lib
     {
         private const int XOk = 1;
 
+        private static readonly string[] RootVariables =
+        {
+            "MEDIAUSER", "MEDIAGROUP", "HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LANG", "LANGUAGE", "COLOR", "VERBOSE", "DEBUG", "QUIET",
+        };
+
         private readonly Logger _log;
         private readonly Config _config;
 
@@ -104,7 +110,7 @@ namespace DrDotNet.Lib
                 return 99;
             bool root = UseRoot(mode);
             string unused;
-            return Start(root, "bash", new[] { "-c", (root ? "sudo -E " : string.Empty) + line }, read: false, out unused);
+            return Start(root, "bash", new[] { "-c", line }, read: false, out unused, isLine: true);
         }
 
         /// <summary>
@@ -271,14 +277,16 @@ namespace DrDotNet.Lib
             }
         }
 
-        private int Start(bool root, string file, IReadOnlyList<string> args, bool read, out string output)
+        private int Start(bool root, string file, IReadOnlyList<string> args, bool read, out string output, bool isLine = false)
         {
             output = string.Empty;
             var command = new List<string>();
-            if (root)
-                command.AddRange(new[] { "sudo", "-E" });
+            if (root && !isLine)
+                command.Add("sudo");
             command.Add(file);
             command.AddRange(args);
+            if (root && isLine)
+                command[2] = "sudo " + command[2];
 
             if (root)
                 _log.LogVerbose(Colors.ColorText("LRED", "Executing command with elevated privileges"));
@@ -291,6 +299,12 @@ namespace DrDotNet.Lib
                 _log.LogDebugError("Run(): Not executing " + command[0] + " because DEBUG mode is activated.");
                 return 0;
             }
+
+            // Not in the logged command: the variables make it unreadable.
+            if (root && isLine)
+                command[2] = "sudo env " + string.Concat(RootEnvironment(Environment.GetEnvironmentVariables()).Select(v => ShellSyntax.Quote(v) + " ")) + args[1];
+            else if (root)
+                command.InsertRange(1, new[] { "env" }.Concat(RootEnvironment(Environment.GetEnvironmentVariables())));
 
             var start = new ProcessStartInfo(command[0]) { UseShellExecute = false };
             for (int i = 1; i < command.Count; i++)
@@ -316,6 +330,21 @@ namespace DrDotNet.Lib
                 _log.LogError("Run() Error: " + command[0] + ": " + e.Message);
                 return 126;
             }
+        }
+
+        /// <summary>
+        /// The variables that a command needs when it runs as root, as NAME=VALUE: the settings of Dr. Bash, HOME, language and
+        /// logging mode. sudo resets the environment, and not every sudo has -E (sudo-rs does not). Bash: _Run_RootEnv.
+        /// </summary>
+        /// <param name="environment">The environment of this program.</param>
+        internal static List<string> RootEnvironment(IDictionary environment)
+        {
+            return environment.Cast<DictionaryEntry>()
+                .Select(entry => (Name: (string)entry.Key, Value: (string?)entry.Value))
+                .Where(v => v.Name.StartsWith("DRB_", StringComparison.Ordinal) || v.Name.StartsWith("LC_", StringComparison.Ordinal) || RootVariables.Contains(v.Name))
+                .OrderBy(v => v.Name, StringComparer.Ordinal)
+                .Select(v => v.Name + "=" + v.Value)
+                .ToList();
         }
 
         private static int RunQuietly(string file, params string[] args)

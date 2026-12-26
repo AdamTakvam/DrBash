@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -134,6 +135,32 @@ namespace DrDotNet.Lib.Tests
             Assert.Equal(0, NewRunner().Run(RunMode.Root, "true"));
             Assert.Contains("Root-level execution requested by program, but user doesn't have sudo permissions", _err.ToString());
             Assert.Contains("Executing command with user privileges", _out.ToString());
+        }
+
+        [Fact]
+        public void RootEnvironment_HasTheSettingsAndNothingElse()
+        {
+            var environment = new Hashtable
+            {
+                ["DRB_LIB"] = "/a b/lib", ["HOME"] = "/home/u", ["LC_ALL"] = "C", ["SECRET_KEY"] = "secret", ["PATH"] = "/bin", ["HOMEPAGE"] = "x",
+            };
+            Assert.Equal(new[] { "DRB_LIB=/a b/lib", "HOME=/home/u", "LC_ALL=C" }, Runner.RootEnvironment(environment));
+        }
+
+        [Fact]
+        public void Run_Root_PassesHomeThroughTheRealSudo()
+        {
+            // Only where sudo does not ask for a password (as in CI)
+            if (!General.CanSudo() || Shell("sudo -n true 2>/dev/null && echo yes") != "yes")
+                return;
+            string home = Environment.GetEnvironmentVariable("HOME")!;
+            string output;
+            Assert.Equal(0, NewRunner().RunRead(RunMode.Root, out output, "bash", "-c", "echo \"$EUID $HOME $1\"", "x", "a  b"));
+            Assert.Equal("0 " + home + " a  b\n", output);
+
+            string file = Path.Combine(_dir, "line.txt");
+            Assert.Equal(0, NewRunner().RunLine(RunMode.Root, "bash -c 'echo $EUID $HOME' > '" + file + "'"));
+            Assert.Equal("0 " + home + "\n", File.ReadAllText(file));
         }
 
         // -------------------- FindCmd and CanRun --------------------

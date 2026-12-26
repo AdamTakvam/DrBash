@@ -479,11 +479,11 @@ ResetFilePerms() {
     [[ -f $file ]] || { LogError "File $file does not exist!"; return 4; }
     local dir="$(dirname "$file")"
     # Directories
-    sudo -E chown $user:$group "$dir"
-    sudo -E chmod 777 "$dir"
+    sudo chown $user:$group "$dir"
+    sudo chmod 777 "$dir"
     # Files
-    sudo -E chown $user:$group "$file"
-    sudo -E chmod 664 "$file"
+    sudo chown $user:$group "$file"
+    sudo chmod 664 "$file"
   else
     Log -n "Are you sure you want to set all directories and files within $MEDIA_ROOT to:
     User: $user
@@ -496,11 +496,11 @@ ResetFilePerms() {
     [[ ${choice,,} == n ]] && return 9
 
     # Directories
-    find "$MEDIA_ROOT/" -type d -exec sudo -E chown $user:$group "{}" +
-    find "$MEDIA_ROOT/" -type d -exec sudo -E chmod 777 "{}" +
+    find "$MEDIA_ROOT/" -type d -exec sudo chown $user:$group "{}" +
+    find "$MEDIA_ROOT/" -type d -exec sudo chmod 777 "{}" +
     # Files
-    find "$MEDIA_ROOT/" -type f -exec sudo -E chown $user:$group "{}" +
-    find "$MEDIA_ROOT/" -type f -exec sudo -E chmod 664 "{}" +
+    find "$MEDIA_ROOT/" -type f -exec sudo chown $user:$group "{}" +
+    find "$MEDIA_ROOT/" -type f -exec sudo chmod 664 "{}" +
   fi
 }
 

@@ -66,4 +66,20 @@ Check "Test 11: Flags from one call don't leak into the next" "" "${root-}${user
 # sudo only searches its own secure_path, so a command found in our PATH must come back as a full path
 Check "Test 12: A command in the PATH resolves to its full path" "$(type -P ls)" "$(_Run_FindCmd ls)"
 
+# A sudo like sudo-rs: it resets the environment and has no -E
+sudo() {
+  [[ "$1" == -* ]] && { echo "sudo: $1 is not supported"; return 1; }
+  env -i PATH="$PATH" "$@"
+}
+export -f sudo
+CanSudo() { return 0; }
+export DRB_TESTVAR='two words; $HOME' SECRET_KEY=secret
+show='printf "%s|%s|%s" "$DRB_TESTVAR" "$HOME" "$SECRET_KEY"'
+
+Check "Test 13: Root gets the DRB_ variables and HOME, but not everything" "$DRB_TESTVAR|$HOME|" "$(Run -r bash -c "$show")"
+Check "Test 14: The same when the command comes from stdin" "$DRB_TESTVAR|$HOME|" "$(Run -r <<< "bash -c '$show'")"
+Check "Test 15: Args to a root command are passed through exactly" '<a b><*>' "$(Run -r printf '<%s>' 'a b' '*')"
+Check "Test 16: The logged root command leaves out the variables" yes \
+  "$(VERBOSE=1 Run -r ls / 2>&1 >/dev/null | grep -q '> sudo /[^ ]*ls / *$' && echo yes)"
+
 exit $retval

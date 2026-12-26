@@ -4,6 +4,22 @@ declare -g __run=1
 
 # source "${DRB_LIB:-/usr/local/lib}/general.sh"
 
+# Lists the environment variables that a command needs when it runs as root: the settings of Dr. Bash, HOME (whose trash, whose
+#   config files), language and logging mode. sudo resets the environment, and not every sudo has -E (sudo-rs doesn't).
+#   Everything else, like your API keys, is none of root's business.
+# + $1 = The name of the array to fill with NAME=VALUE
+_Run_RootEnv() {
+  local -n _rootEnv="$1"
+  local _var
+  _rootEnv=()
+  while IFS= read -r -d '' _var; do
+    case "${_var%%=*}" in
+      DRB_* | MEDIAUSER | MEDIAGROUP | HOME | XDG_DATA_HOME | XDG_CONFIG_HOME | LANG | LANGUAGE | LC_* | COLOR | VERBOSE | DEBUG | QUIET)
+        _rootEnv+=("$_var") ;;
+    esac
+  done < <(env -0)
+}
+
 # Executes the specified command(s) as root if not in debug mode
 # + $1 = Optional flags
 #         -u  User mode (default)
@@ -20,6 +36,8 @@ declare -g __run=1
 # - Returns:  #   Exit code of command
 #             98  Command could not be found
 #             99  No command was specified
+#
+# Note: Root gets only the environment variables listed in _Run_RootEnv. The logged command leaves them out.
 #
 # Note: The command always runs in a subshell, so shell functions can't change
 #   the caller's variables or exit the calling script. Shell functions and builtins
@@ -48,13 +66,14 @@ Run() {
     HasSudo && root=1 || user=1
   fi
 
-  local -a cmd
+  local -a cmd rootEnv=()
+  local line=""
+  [ "$root" == 1 ] && _Run_RootEnv rootEnv
   if (( $# == 0 )); then
     # A command line on stdin is a string, so it has to be evaluated by bash
-    local line
     read -r line
     [ -z "$line" ] && return 99
-    cmd=(bash -c "${root:+sudo -E }$line")
+    cmd=(bash -c "${root:+sudo }$line")
   else
     local cmdName="$1"; shift
     LogDebugError "$FNAME: cmdName = $cmdName"
@@ -69,7 +88,7 @@ Run() {
     if [ "$root" == 1 ]; then
       local cmdType="$(type -t "$resolved")"
       if [ "$cmdType" == file ]; then
-        cmd=(sudo -E "${cmd[@]}")
+        cmd=(sudo "${cmd[@]}")
       else
         LogVerboseError "$FNAME Warning: $cmdName is a shell $cmdType, which sudo can't run. Running it with user privileges."
         root=""
@@ -94,6 +113,14 @@ Run() {
   if [ "$DEBUG" ]; then
     LogDebugError "$FNAME: Not executing ${cmd[0]} because DEBUG mode is activated."
     return 0
+  fi
+
+  if [ "$root" == 1 ]; then
+    if [ "$line" ]; then
+      cmd=(bash -c "sudo env$(printf ' %q' "${rootEnv[@]}") $line")
+    else
+      cmd=(sudo env "${rootEnv[@]}" "${cmd[@]:1}")
+    fi
   fi
 
   if [ "$QUIET" ]; then

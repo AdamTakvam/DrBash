@@ -278,6 +278,12 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   tput cols gives without a terminal). The help files in `Expected/` were updated with the difference between Bash
   captures with the old and the new logging.sh (COLUMNS=80), so the port differences in them stay.
 
+### sudo without -E (2026-12-26)
+- Never use `sudo -E`: sudo-rs (the sudo of Ubuntu 26.04, also in CI) does not have it. `Run` (lib/run.sh, `_Run_RootEnv`), `Runner.cs`
+  (`RootEnvironment`) and `sudoenv` (env/admin.env.sh) run `sudo env NAME=VALUE... command` with the same list of variables: DRB_*, MEDIAUSER,
+  MEDIAGROUP, HOME, XDG_DATA_HOME, XDG_CONFIG_HOME, language, COLOR and the logging mode. Keep the three lists the same. The logged command
+  leaves the variables out.
+
 ### Bash plumbing that is not ported (the owner decided 2026-12-06)
 - `lib/arrays.sh`, `lib/string.sh`, `lib/datatypes.sh` and the `=` loader of `lib/cli.sh` are not ported: .NET has them.
   Ported code uses .NET directly where Bash used them. The argument parsing of `cli.sh` is ported (`dotnet/Lib/Cli.cs`).

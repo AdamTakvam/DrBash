@@ -3,26 +3,42 @@
 
 # source "${DRB_ENV:-.}/env-common.sh"
 
+# Runs a command as root with your Dr. Bash settings, HOME and language, but without the rest of your environment.
+# Not every sudo has -E (sudo-rs, in Ubuntu 26.04, doesn't). The list is the same as in lib/run.sh (_Run_RootEnv).
+# + $@ = The command and its parameters
+sudoenv() {
+  local var
+  local -a vars
+  vars=()
+  while IFS= read -r -d '' var; do
+    case "${var%%=*}" in
+      DRB_* | MEDIAUSER | MEDIAGROUP | HOME | XDG_DATA_HOME | XDG_CONFIG_HOME | LANG | LANGUAGE | LC_* | COLOR | VERBOSE | DEBUG | QUIET)
+        vars+=("$var") ;;
+    esac
+  done < <(env -0)
+  sudo env "${vars[@]}" "$@"
+}
+
 # Run vim as root, but still use the current user settings
 # $1 = File you wish to edit
 sudovim() {
-  sudo -E vim -u "$HOME/.vimrc" "$@"
+  sudoenv vim -u "$HOME/.vimrc" "$@"
 }
 # export -f sudovim
 
 # Delete files as root (workaround for not having env variables set correctly)
 sudorm() {
-  sudo -E rm "$@"
+  sudoenv rm "$@"
 }
 
 sudomv() {
   # Future: detect glob pattern or regex in destination
   #   and launch better tools to handle intelligent moves/renames
-  sudo -E mv "$@"
+  sudoenv mv "$@"
 }
 
 sudocp() {
-  sudo -E cp "$@"
+  sudoenv cp "$@"
 }
 
 killproc() {
