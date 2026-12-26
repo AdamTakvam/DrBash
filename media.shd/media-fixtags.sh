@@ -30,16 +30,14 @@ PrintHelp () {
   Log
   Log "$(Header "OPTION")\t(optional; do not combine)"
   LogTable "\t-h\tDisplay this help text.
-    $(PrintLogHelp -q=0)
+    $(LogParamsHelp -q=0)
     \t-s\tSimulate what would be done in a real run (equivalent to -vv).
     \t-r\tReevaluate resolution tags for all files
     \t-y\tUnattended mode. Assume default responses to all prompts.
     \t-st\tDeveloper testing mode."
   Log
   Log "$(Header "FILE")\t(optional) One or more files or glob pattern to process."
-  LogTable "\tIf not specified, all media files in DRB_MEDIA_STAGING will be processed.
-    \tIf DRB_MEDIA_STAGING is not set, then all media files in the current directory will be processed.
-    \tDRB_MEDIA_STAGING = ${DRB_MEDIA_STAGING:-<not set>}"
+  Log "\tIf not specified, all media files in the current directory will be processed."
   Log
   Log "$(Header "Data File:")\t$DRB_DATA/$APPNAME-tagfixes.shdata"
   LogTable "\tAssociative array of extended regular expressions to match with tags (key)
@@ -110,13 +108,16 @@ AutoTags() {
   echo -n "${found[*]}"
 }
 
+# A resolution tag: a whole tag such as 720p, 1080p60 or 4k, but not 4kids
+declare -r REZ_TAG='^([0-9]{3,4}p[0-9]{0,3}|[2468]k)$'
+
 # Adds tags to a tag list, before the resolution tag if the list ends with one (the resolution stays last)
 # +$1 = tags, separated by spaces
 # +$2 = tags to add, separated by spaces
 # -stdout = combined tags
 AddTags() {
   local tags="$1" add="$2" last="${1##* }"
-  if [[ "$last" =~ ^([0-9]{3,4}p|[2468]k)$ ]]; then
+  if [[ "$last" =~ $REZ_TAG ]]; then
     [[ "$tags" == *" "* ]] && echo -n "${tags% *} $add $last" || echo -n "$add $last"
   else
     echo -n "${tags:+$tags }$add"
@@ -124,7 +125,8 @@ AddTags() {
 }
 
 # If tag list does not contain the file resolution,
-#   this method will add it
+#   this method will add it, as the last tag.
+# With the override flag, it replaces the resolution tags that are there.
 # +$1 = file name
 # +$2 = tags list
 # +$3 = override flag (any value)
@@ -134,22 +136,21 @@ EnsureRezTag() {
   local tags="$2"
   local override="$3"
   
-  if [ -z "$tags" ]; then
-    rez="$(GetResolution "$filename")"
-    [ "$?" == 0 ] && echo -n "$rez" || return $?
-  elif [ ! "$(echo "$tags" | grep -E '\b[0-9]{3,4}p|\b[2468]k')" ]; then
-    rez="$(GetResolution "$filename")"
-    [ "$?" == 0 ] && echo -n "$tags $rez" || return $?
-  elif [ "$override" ]; then
-    rez="$(GetResolution "$filename")"
-    [ "$?" != 0 ] && return $?
-    # Remove old rez tag
-    tags="$(echo "$tags" | sed -E 's/(\b[0-9]{3,4}p|\b[2468]k)//')"
-    # Add new rez tag
-    echo -n "${tags}${rez}"
-  else
+  local IFS=$' \t\n' tag rez
+  local -a words others=()
+  read -ra words <<< "$tags"
+  for tag in "${words[@]}"; do
+    [[ "$tag" =~ $REZ_TAG ]] || others+=("$tag")
+  done
+
+  if (( ${#others[@]} < ${#words[@]} )) && [ -z "$override" ]; then
     echo -n "$tags"
+    return 0
   fi
+
+  rez="$(GetResolution "$filename")" || return
+  others+=("$rez")
+  echo -n "${others[*]}"
 }
 
 # Applies static normalization rules to title and tags
@@ -160,22 +161,17 @@ NormalizeTags() {
   local file="$1"
   local rez_override="$2"
   
-  # Parse out the file extension
-  IFS='.' fileParts=($file)
-  local -l fileExt="${fileParts[-1]}"
-  local filename="${file%.$fileExt}"
-  
-  # Separate the media name from the tags
-  IFS='[' fileParts=($filename) 
-  local title="${fileParts[0]}"
-  local -l tags="$(echo "${fileParts[1]}" | sed 's/\].*//')"
+  # Separate the title, the tags and the file extension
+  local title tags fileExt
+  local -i valid=1
+  SplitMediaName "$file" title tags fileExt || valid=0
 
   LogDebugError "\nFile = $file"
   LogDebugError "Title = $title"
   LogDebugError "Tags = $tags"
   LogDebugError "Extension = $fileExt"
 
-  if [ ${#fileParts[*]} -gt 2 ] || [ -z "$title" ]; then
+  if (( ! valid )); then
     LogErrorTee "\n$(ColorText LRED "ERROR: Invalid file name: $file\n\tManual intervention required to remove extra square brackets!")"
     return 1
   fi
@@ -227,7 +223,7 @@ ParseCLI() {
   # Parse command line args
   for p in "$@"; do
     case "$p" in
-      -h | --help | ?)
+      -h | --help | \?)
         PrintHelp; exit 0 ;;
       -st)
         LogEnableDebug
@@ -244,7 +240,7 @@ ParseCLI() {
         LogError "ERROR: Obsolete parameter: -fs (short runs are no longer possible; every run processes every media file)"
         exit 1 ;;
       -v | -vv | -q)
-        ;; # Handled by "parent class": logger.sh
+        ;; # Handled by drbash.sh
       -*)
         LogError "ERROR: Option not recognized: $p"
         exit 1 ;;
@@ -254,7 +250,7 @@ ParseCLI() {
   done
   
   # You can't shut me up that easily!
-  if [ "$(LogQuietEnabled)" ]; then
+  if LogQuietEnabled; then
     unset QUIET
     LogError "Quiet mode not supported!"
     exit 1
@@ -367,7 +363,7 @@ FixTags() {
     Log "$fileOpText"
     
     # Force doFileOp to 'n' if this is a simulation
-    if [ "$(LogDebugEnabled)" ]; then
+    if LogDebugEnabled; then
       prompt='n'
       doFileOp='n'
     fi
@@ -424,6 +420,7 @@ WrapUp() {
   fi
 
   Log "Files renamed: $renameCount"
+  return $retval
 }
 
 # Begin script execution
@@ -439,4 +436,4 @@ for (( fileIndex=0; fileIndex < ${#fileSet[@]}; fileIndex++ )); do
   FixTags "$currFile" $fileIndex || errorFiles+=("$currFile")
 done
 
-WrapUp errorFiles
+WrapUp errorFiles || exit 1

@@ -185,13 +185,13 @@ EditFilename() {
   # Perform the edit (with or without the extension hidden)
   if [[ $_extension == 1 ]]; then
     oldname="$(basename "$_filename")"
-    EditorLine newname "New Filename> " "$oldname"
+    EditorLine newname "New Filename> " "$oldname" >&2    # Its line break must not get into the new name (stdout)
   else
     oldname="$(GetBaseFilename "$_filename")"
     ext="$(GetFileExtension "$_filename")"
-    EditorLine newname "New Filename> " "$oldname"
+    EditorLine newname "New Filename> " "$oldname" >&2    # Its line break must not get into the new name (stdout)
     oldname="$(basename "$_filename")"
-    newname+=".$ext"
+    [[ "$newname" ]] && newname+=".$ext"    # An empty name is a cancelled edit, not a file named .mp4
   fi
 
   if [[ -z "$newname" ]] || [[ "$oldname" == "$newname" ]]; then

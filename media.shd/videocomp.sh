@@ -1,10 +1,8 @@
 #!/bin/bash
 
-source "${DRB_LIB:-/usr/local/lib}/run.sh"
-source "${DRB_LIB:-/usr/local/lib}/arrays.sh"
+source "${DRB_LIB:-/usr/local/lib}/drbash.sh"
 
-CanRun videoinfo
-if [ ! $? ]; then
+if ! CanRun videoinfo; then
   LogError "Error: Cannot resolve dependency: videoinfo"
   exit 1
 fi
@@ -25,7 +23,7 @@ PrintHelp () {
 CompareFiles() {
   for (( i=0; i<${#files[@]}; i++ )); do
     f="${files[$i]}"
-    Run videoinfo "$f" $(( i+1 ))
+    Run -u videoinfo "$f" $(( i+1 ))
   done
   return $?
 }
@@ -38,6 +36,7 @@ ParseCLI() {
       "" | -h | --help)
         PrintHelp 
         exit ;;
+      $(LogParamsCase)) ;;
       *)
         files+=("$p") ;;
     esac

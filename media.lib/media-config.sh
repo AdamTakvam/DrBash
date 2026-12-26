@@ -75,6 +75,25 @@ IsMediaFile() {
   return 1
 }
 
+# Splits a media file name: TITLE [TAGS].EXT. Any text after the ] is dropped.
+# + $1 = File name
+# + $2, $3, $4 = The names of the variables to fill: title (as is), tags and extension (both in lower case)
+# - Return 1 = the name has no title, or more than one [
+SplitMediaName() {
+  local _file="$1"
+  local -n _title="$2" _tags="$3" _ext="$4"
+  local _base="$_file" _braces
+  _ext=""
+  [[ "$_file" == *.* ]] && { _ext="${_file##*.}"; _ext="${_ext,,}"; _base="${_file%.*}"; }
+
+  _title="${_base%%\[*}"
+  _tags=""
+  [[ "$_base" == *\[* ]] && { _tags="${_base#*\[}"; _tags="${_tags%%\]*}"; _tags="${_tags,,}"; }
+
+  _braces="${_base//[^\[]/}"
+  [[ "$_title" ]] && (( ${#_braces} < 2 ))
+}
+
 # Succeeds if renaming file $1 to $2 would overwrite a different file
 # + $1 = Current file name (in the current directory)
 # + $2 = New file name

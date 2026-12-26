@@ -31,9 +31,7 @@ PrintHelp () {
   \t-vv\tEquivalent to -s."
   Log
   LogTable "$(Header "FILE")\t(optional) List of files or glob pattern to act on.
-  \tIf not specified, all media files in DRB_MEDIA_STAGING will be processed.
-  \tIf DRB_MEDIA_STAGING is not set, then all media files in the current directory will be processed.
-  \tDRB_MEDIA_STAGING = ${DRB_MEDIA_STAGING:-<not set>}"
+  \tIf not specified, all media files in the current directory will be processed."
   Log
   LogHeader "Filename Normalization:"
   LogTable "\t* Replaces '-' in titles with space if title contains no natural spaces.
@@ -130,22 +128,17 @@ MatchesDeletePattern() {
 NormalizeTitle() {
   local file="$1"
   
-  # Parse out the file extension
-  IFS='.' fileParts=($file)
-  local -l fileExt="${fileParts[-1]}"
-  local filename="${file%.$fileExt}"
-
-  # Separate the media name from the tags
-  IFS='[' fileParts=($filename) 
-  local title="${fileParts[0]}"
-  local -l tags="$(echo "${fileParts[1]}" | sed 's/\].*//')"
+  # Separate the title, the tags and the file extension
+  local title tags fileExt
+  local -i valid=1
+  SplitMediaName "$file" title tags fileExt || valid=0
 
   LogDebugError "\nFile  = $file"
   LogDebugError "Title = $title"
   LogDebugError "Tags  = $tags"
   LogDebugError "Ext   = $fileExt"
 
-  if [ ${#fileParts[*]} -gt 2 ] || [ -z "$title" ]; then
+  if (( ! valid )); then
     LogErrorTee "$(ColorText RED "ERROR: Invalid file name: $file")
     The only square braces permitted in file names are the ones around the tags.
     Manual intervention required to remove extra square braces!"
@@ -159,11 +152,6 @@ NormalizeTitle() {
   local -r d=$'\x1f'   # sed delimiter: unit separator never appears in a pattern, so patterns can use | and /
   for pattern in "${TRIMPATTERNS[@]}"; do
     newTitle="$(sed -E "s${d}${pattern}${d}${d}ig" <<< "$newTitle")"
-    if [ $(LogDebugEnabled) ] && [ "$newTitle" == "$title" ] && [ "$(echo "$newTitle" | grep -i "$pattern")" ]; then
-      LogDebugError "\nPattern discrepancy: "$pattern"\nOld Title: "$title"\nNew Title: "$newTitle""
-      read -n1 -p "[C]ontinue? [Q]uit?" input
-      [ ${input,,} == 'q' ] && exit 1
-    fi
   done
 
   # Sanity check
@@ -178,11 +166,9 @@ NormalizeTitle() {
   LogDebugError -n "b "
   
   # Replace '-' in titles with space if title contains no natural spaces.
-  IFS=" " testCut=($newTitle)
-  if [ ${#testCut[@]} == 1 ]; then
-    newTitle="$(echo "$newTitle" | sed 's/-/ /g')"
+  if [[ ! "$newTitle" =~ [^[:space:]][[:space:]]+[^[:space:]] ]]; then
+    newTitle="${newTitle//-/ }"
   fi
-  unset testCut 
 
   LogDebugError -n "c "
   
@@ -199,14 +185,14 @@ NormalizeTitle() {
   LogDebugError -n "e "
 
   # Capitalize certain common initialisms
-  for capital in ${ABBREVIATIONS[*]}; do
+  for capital in "${ABBREVIATIONS[@]}"; do
     newTitle="$(echo "$newTitle" | sed "s/\b$capital\b/$capital/ig")"
   done
 
   LogDebugError -n "f "
   
   # Enforce lower-case for certain words 
-  for lower in ${FILLERWORDS[*]}; do
+  for lower in "${FILLERWORDS[@]}"; do
     newTitle="$(echo "$newTitle" | sed "s/\b$lower\b/$lower/ig")"
   done
 
@@ -294,7 +280,7 @@ ParseCLI() {
   # Parse command line args
   for p in "$@"; do
     case "$p" in
-      -h | --help | ?)
+      -h | --help | \?)
         PrintHelp; exit 0 ;;
       -st)
         LogEnableDebug
@@ -307,7 +293,7 @@ ParseCLI() {
         LogError "ERROR: Obsolete parameter: -fs (short runs are no longer possible; every run processes every media file)"
         exit 1 ;;
       -v | -vv | -q)
-        ;; # Handled by "parent class": logger.sh
+        ;; # Handled by drbash.sh
       -*)
         LogError "ERROR: Option not recognized: $p"
         exit 1 ;;
@@ -317,20 +303,23 @@ ParseCLI() {
   done
   
   # You can't shut me up that easily!
-  if [ "$(LogQuietEnabled)" ]; then
+  if LogQuietEnabled; then
     unset QUIET
     LogError "Quiet mode is not supported!"
     exit 1
   fi
   
+  LogDebug "Simulation Mode: No changes will be written to disk."
+}
+
+# Lists the word lists and patterns, for the verbose and debug modes. Run it after ReadConfig.
+LogConfig() {
   # Reminder: "${arr[*]}"  <-- Serialization
   #           "${arr[@]}"  <-- Iteration
-  
-  LogDebug "Simulation Mode: No changes will be written to disk."
   LogDebug "Abbreviations: ${ABBREVIATIONS[*]}"
   LogDebug "Filler Words:  ${FILLERWORDS[*]}"
   
-  if [[ "$(LogVerboseEnabled)" ]]; then
+  if LogVerboseEnabled; then
     LogVerbose "Patterns to remove:"
     for p in "${TRIMPATTERNS[@]}"; do
       printf '\t%s\n' "$p"  # Don't monkey with this!
@@ -422,7 +411,7 @@ FixTitle() {
     Log "$fileOpText"
 
     # Force renameFile to 'n' if this is a simulation
-    if [ "$(LogDebugEnabled)" ]; then
+    if LogDebugEnabled; then
       prompt='n'
       renameFile='n'
     fi
@@ -437,8 +426,12 @@ FixTitle() {
           prompt='n'
           renameFile='y' ;;
         e)
-          newFilename="$(EditFilename "$newFilename")"   # Defined in editfilename.sh
-          renameFile='y' ;;
+          if newFilename="$(EditFilename "$newFilename")"; then   # Defined in input.sh
+            newFilename="${newFilename#./}"
+            renameFile='y'
+          else
+            renameFile='n'      # Cancelled (no name, or no change)
+          fi ;;
         q)
           exit 1 ;;  # Exit with error so that workflow pipeline knows to stop.
         *)
@@ -468,11 +461,16 @@ DeleteFiles() {
   # Delete all of the files pending deletion
   # Always prompt for confirmation, even if they chose "all" previously
   # Do these last so that the renames can run unattended
+  local deleteFile
   for file in "${deleteFiles[@]}"; do
+    if LogDebugEnabled; then    # Simulation: say it, don't ask, don't do it
+      Log "Would delete: $file"
+      continue
+    fi
     if [[ -f "$file" ]]; then
       fileOpText="Delete duplicate or extraneous media file: $file"
       read -n1 -p "$(ColorText LRED "$fileOpText") [Y/n/q]? " deleteFile; echo
-      case $deleteFile in
+      case ${deleteFile,,} in
         n)
           continue ;;
         q)
@@ -502,6 +500,7 @@ if ! IsSourced; then
   # --- Setup ---
   ParseCLI "$@"
   ReadConfig
+  LogConfig
   BuildTargetList
   
   # --- File Loop ---
@@ -519,5 +518,5 @@ if ! IsSourced; then
   # --- Wrap Up ---
   PrintSummary
   
-  exit ${#errorFiles[@]}
+  exit $(( ${#errorFiles[@]} > 255 ? 255 : ${#errorFiles[@]} ))   # Exit codes wrap: 256 failures would be 0
 fi

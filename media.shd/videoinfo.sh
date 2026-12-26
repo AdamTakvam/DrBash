@@ -44,11 +44,10 @@ ParseCLI() {
 
 if ! IsSourced; then
   ParseCLI "$@"
-  local info="$(mediainfo "$file")"
-  if [[ "$?" == 0 ]] && [[ -n "$info" ]]; then
+  if info="$(mediainfo "$file")" && [[ -n "$info" ]]; then
     DisplayMediaProperties "$info" $compact "$label"
   else
     LogError "Failed to get media info for: $file"
-    return 2
+    exit 2    # Not return or local: this is not a function
   fi
 fi

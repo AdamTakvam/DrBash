@@ -4,8 +4,7 @@ source "${DRB_LIB:-/usr/local/lib}/drbash.sh"
 
 declare -r APPNAME="media-merge"
 
-CanRun videocomp
-if [ $? == 1 ]; then
+if ! CanRun videocomp; then
   LogError "Cannot resolve dependency: videocomp"
   exit 1
 fi
@@ -46,13 +45,23 @@ PrintHelp() {
   \t\t2. This configuration file is shared with other scripts in this collection and may include more variable definitions than just the ones mentioned here. Just make sure that the ones you need are defined and correct and you can safely ignore any others."
 }
 
+# Lists the files to merge that are still here: the ones named on the command line, else all media files (DRB_MEDIA_EXTS)
+# + $1 = The name of the array to fill
 _GetMediaFiles() {
   local -n media_files="$1"
+  local f
   media_files=()
 
-  for ext in "${mediaexts[@]}"; do
-    IFS=$'\n'; media_files+=($ext)   # nullglob is on (drbash.sh): no match adds nothing
-  done
+  if (( ${#mediaFiles[@]} )); then
+    for f in "${mediaFiles[@]}"; do
+      [[ -f "$f" ]] && media_files+=("$f")
+    done
+  else
+    for f in *; do
+      [[ -f "$f" ]] && IsMediaFile "$f" && media_files+=("$f")
+    done
+  fi
+  return 0
 }
 
 DoMerge() {
@@ -62,10 +71,7 @@ DoMerge() {
     mediadir="${mediadir/#\~/$HOME}"     # The default is written as ~/Videos
     [ "$mediadir" ] && mediadir="$(realpath "$mediadir")"
   fi
-  local -a mediaexts
-  IFS=$' \t\n' read -ra mediaexts <<< "$(ConfigGet_MEDIA_EXTS)"
-  EditArray -p='*.' mediaexts
-  LogVerbose "mediaexts=$(SerializeArray mediaexts)"
+  LogVerbose "Media file extensions: $(ConfigGet_MEDIA_EXTS)"
 
   if [ -z "$mediadir" ]; then
     read -p "Provide the fully-qualified path to your media archive directory or just press <enter> to abort: " mediadir
@@ -79,6 +85,19 @@ DoMerge() {
     return 1
   fi
 
+  if LogDebugEnabled; then
+    local -a files
+    _GetMediaFiles "files"
+    for file in "${files[@]}"; do
+      if [[ -e "$mediadir/$(basename "$file")" ]]; then
+        Log "Would ask which one to keep: $file"
+      else
+        Log "Would move: $file"
+      fi
+    done
+    return 0
+  fi
+
   read -n1 -p "Are you ready to merge the contents of [$stagingdir] into the main archive [$mediadir] (y/N)? " choice; echo -e "\n"
   
   if [ "${choice,,}" == "y" ]; then 
@@ -89,7 +108,7 @@ DoMerge() {
     else
       LogVerbose "files(${#files[@]}) = $(SerializeArray -e "files")"
       for file in "${files[@]}"; do
-        [ "$file" ] && Run mv -n "$file" "$mediadir/"
+        Run mv -n -- "$file" "$mediadir/"
       done
   
       _GetMediaFiles "files"
@@ -103,6 +122,7 @@ DoMerge() {
           
           Run videocomp "$file1" "$file2" 
           
+          local newName
           local -i valid_choice=0
           while [ $valid_choice == 0 ]; do
             valid_choice=1
@@ -115,16 +135,19 @@ DoMerge() {
             echo
             case ${choice,,} in
               1)
-                [ "$(LogDebugEnabled)" ] || Journal "Deleting: $file2 by user command"
-                rm "$file2" ;;
+                Journal "Deleting: $file2 by user command"
+                Run rm -- "$file2" ;;
               2)
-                [ "$(LogDebugEnabled)" ] || Journal "Deleting: $file1 by user command"
-                rm "$file1" ;;
+                Journal "Deleting: $file1 by user command"
+                Run rm -- "$file1" ;;
               b)
                 Log "So, you have chosen the number 'both'..."
                 Log "To do that, you must choose a new name for the incoming media file."
                 Log "Note: Don't be stupid and change it to something that already exists in the destination. We can only hold your hand so much. If you want things to blow up, we'll happily let it.\n"
-                if ! EditFilename -r "$file1"; then    # Defined in editfilename.sh
+                # Defined in input.sh. The new name is the first line on stdout.
+                if newName="$(EditFilename -r "$file1")"; then
+                  (( ${#mediaFiles[@]} )) && mediaFiles+=("${newName%%$'\n'*}")
+                else
                   LogError "So you managed to screw up renaming a file, huh?"
                   LogError "This is not one of your proudest moments in life, is it?"
                   LogError "Don't worry, we're here for you."
@@ -144,7 +167,7 @@ DoMerge() {
         Log "Moving remaining media files into main archive..."
         _GetMediaFiles "files"
         for file in "${files[@]}"; do
-          Run mv -n "$file" "$mediadir/"
+          Run mv -n -- "$file" "$mediadir/"
         done
       fi
 
@@ -157,16 +180,24 @@ DoMerge() {
       fi
     fi
 
-    IFS=$'\n'; readarray -t otherfiles < <(ls)
+    # With files named on the command line, whatever else is here is none of our business
+    (( ${#mediaFiles[@]} )) && return 0
+
+    # Only files, never folders. Media files don't count as junk.
+    local -a otherfiles=()
+    for f in *; do
+      [[ -f "$f" ]] && ! IsMediaFile "$f" && otherfiles+=("$f")
+    done
 
     if [ "${#otherfiles[@]}" != 0 ]; then
-      EditArray -p=$'\t* ' otherfiles
-      SerializeArray -e otherfiles
+      for f in "${otherfiles[@]}"; do
+        LogLiteral $'\t* '"$f"
+      done
       Log "One more thing! Would you like to delete this other junk you got layin' around in here [y/N]? "
       read -n1 choice; echo
       if [ "${choice,,}" == y ]; then
         for f in "${otherfiles[@]}"; do
-          Run rm "$f"
+          Run rm -- "$f"
         done
       fi
     fi
@@ -174,7 +205,7 @@ DoMerge() {
 }
 
 declare mediadir=""
-declare -a mediaFiles
+declare -a mediaFiles=()
 
 ParseCLI() {
   for p in "$@"; do
@@ -186,7 +217,7 @@ ParseCLI() {
         exit ;;
       *)
         if [[ -f "$p" ]]; then
-          mediaFiles+="$p"
+          mediaFiles+=("$p")
         elif [[ -d "$p" ]]; then
           if [[ -z "$mediadir" ]]; then
             mediadir="$p" 
@@ -195,7 +226,9 @@ ParseCLI() {
             exit 1 
           fi
         else
+          # Stop: without this name, we could end up merging everything
           LogError "Missing object or unsupported object type: $p"
+          exit 1
         fi ;;
     esac
   done

@@ -463,6 +463,209 @@ NewMediaDir "the lord of the rings [fav 1080p].mp4"
 RunMedia media-fixtitle -s "the lord of the rings [fav 1080p].mp4"
 AssertEqual "the lord of the rings [fav 1080p].mp4" "$(ls)"
 
+# ---------- videoinfo, videocomp, media-merge, process-media ----------
+
+# The scripts by their command names, and a mediainfo with a fixed answer
+BIN="$TMP/bin"; STUBS="$TMP/stubs"
+mkdir -p "$BIN" "$STUBS"
+for script in "$REPO"/media.shd/*.sh; do ln -s "$script" "$BIN/$(basename "$script" .sh)"; done
+cat > "$BIN/mediainfo" <<'EOF3'
+#!/bin/bash
+printf '%s\n' "Duration : 45 s 120 ms" "Width : 1 280 pixels" "Height : 720 pixels"
+EOF3
+# sudo runs the command as the user (chown is only logged); chmodt is only logged
+cat > "$STUBS/sudo" <<EOF3
+#!/bin/bash
+while [[ "\$1" == -* ]]; do shift; done
+[[ "\$1" ]] || exit 0
+[[ "\$(basename "\$1")" == chown ]] && { echo "chown" >> "$TMP/calls"; exit 0; }
+exec "\$@"
+EOF3
+printf '#!/bin/bash\necho chmodt >> "%s"\n' "$TMP/calls" > "$STUBS/chmodt"
+chmod +x "$BIN/mediainfo" "$STUBS"/*
+
+# Runs a media script by its command name, with the stubs. Output in $OUT, return code in $RC.
+# + $1 = The text to type (stdin)
+RunCmd() {
+  local input="$1"; shift
+  : > "$TMP/calls"
+  OUT="$(printf '%s' "$input" | DRB_MEDIA_REPO="$ARCHIVE" DRB_MEDIA_USER=u DRB_MEDIA_GROUP=g PATH="$STUBS:$BIN:$PATH" timeout 60 "$@" 2>&1)"
+  RC=$?
+}
+NewArchive() { ARCHIVE="$(mktemp -d -p "$TMP")"; }
+
+SetTestName "videoinfo shows the properties of a file"
+NewMediaDir "a.mp4"
+# The real sudo: Require may have to install mediainfo
+OUT="$(PATH="$BIN:$PATH" videoinfo a.mp4 lbl </dev/null 2>&1)"; RC=$?
+AssertEqual "0|1|1|1" "$RC|$(grep -c 'lbl) a.mp4' <<< "$OUT")|$(grep -c '45 s 120 ms' <<< "$OUT")|$(grep -c '1,280 pixels' <<< "$OUT")"
+
+SetTestName "videoinfo takes -v as a flag, not as the file"
+NewArchive
+RunCmd "" videoinfo -v -c a.mp4
+AssertEqual "0|1" "$RC|$(grep -c '1280 x 720 (720p)' <<< "$OUT")"
+
+SetTestName "videoinfo exits 2 for a file that mediainfo can't read"
+printf '#!/bin/bash\nexit 1\n' > "$STUBS/mediainfo"; chmod +x "$STUBS/mediainfo"
+RunCmd "" videoinfo a.mp4
+/bin/rm "$STUBS/mediainfo"
+AssertEqual "2|1" "$RC|$(grep -c 'Failed to get media info for: a.mp4' <<< "$OUT")"
+
+SetTestName "videocomp shows both files, numbered, without errors"
+NewMediaDir "a.mp4" "b.mp4"
+RunCmd "" videocomp a.mp4 b.mp4
+AssertEqual "0|1|1|0" "$RC|$(grep -c '1) a.mp4' <<< "$OUT")|$(grep -c '2) b.mp4' <<< "$OUT")|$(grep -ci 'command not found\|error' <<< "$OUT")"
+
+SetTestName "media-merge moves every media file, whatever the case of its extension"
+NewMediaDir "a.mp4" "b.MP4"; NewArchive
+RunCmd "yn" media-merge
+AssertEqual "|a.mp4 b.MP4" "$(ls -A)|$(LC_ALL=C ls "$ARCHIVE" | paste -sd' ')"
+
+SetTestName "media-merge moves only the files named"
+NewMediaDir "a.mp4" "b.mp4" "notes.txt"; NewArchive
+RunCmd "yy" media-merge a.mp4
+AssertEqual "b.mp4 notes.txt|a.mp4" "$(ls | paste -sd' ')|$(ls "$ARCHIVE")"
+
+SetTestName "media-merge stops at a name that doesn't exist, instead of merging everything"
+NewMediaDir "a.mp4"; NewArchive
+RunCmd "y" media-merge typo.mp4
+AssertEqual "1|a.mp4|" "$RC|$(ls)|$(ls "$ARCHIVE")"
+
+SetTestName "media-merge takes -v as a flag"
+NewMediaDir "a.mp4"; NewArchive
+RunCmd "yn" media-merge -v
+AssertEqual "0|a.mp4" "$(grep -c 'Missing object' <<< "$OUT")|$(ls "$ARCHIVE")"
+
+SetTestName "media-merge -vv changes nothing"
+NewMediaDir "a.mp4" "b.mp4" "notes.txt"; NewArchive; echo old > "$ARCHIVE/a.mp4"
+RunCmd "y1y1y" media-merge -vv
+AssertEqual "a.mp4 b.mp4 notes.txt|a.mp4|old" "$(ls | paste -sd' ')|$(ls "$ARCHIVE")|$(cat "$ARCHIVE/a.mp4")"
+
+SetTestName "media-merge deletes the other files on request, but never folders"
+NewMediaDir "a.mp4" "notes 1.txt"; mkdir sub; NewArchive
+RunCmd "yy" media-merge
+AssertEqual "sub|a.mp4|0" "$(ls)|$(ls "$ARCHIVE")|$(grep -c '\* sub' <<< "$OUT")"
+
+SetTestName "media-merge keeps the other files without a yes"
+NewMediaDir "a.mp4" "notes.txt"; NewArchive
+RunCmd "yn" media-merge
+AssertEqual "notes.txt" "$(ls)"
+
+SetTestName "media-merge conflict: 1 keeps the new file"
+NewMediaDir "a.mp4"; echo new > a.mp4; NewArchive; echo old > "$ARCHIVE/a.mp4"
+RunCmd "y1" media-merge
+AssertEqual "|new" "$(ls)|$(cat "$ARCHIVE/a.mp4")"
+
+SetTestName "media-merge conflict: the properties of both files are shown"
+AssertEqual "1|1" "$(grep -c '1) a.mp4' <<< "$OUT")|$(grep -c '^2) ' <<< "$OUT")"
+
+SetTestName "media-merge conflict: 2 keeps the file in the archive"
+NewMediaDir "a.mp4"; echo new > a.mp4; NewArchive; echo old > "$ARCHIVE/a.mp4"
+RunCmd "y2" media-merge
+AssertEqual "|old" "$(ls)|$(cat "$ARCHIVE/a.mp4")"
+
+SetTestName "media-merge conflict: b renames the new file and keeps both, for a named file too"
+NewMediaDir "a.mp4" "z.mp4"; echo new > a.mp4; NewArchive; echo old > "$ARCHIVE/a.mp4"
+RunCmd $'ybc\n' media-merge a.mp4
+AssertEqual "z.mp4|a.mp4 c.mp4|old new" "$(ls)|$(ls "$ARCHIVE" | paste -sd' ')|$(cat "$ARCHIVE"/*.mp4 | paste -sd' ')"
+
+SetTestName "process-media runs the whole chain"
+NewMediaDir "the movie [favorite 720p].mp4"; NewArchive
+RunCmd "yyy" process-media
+AssertEqual "0||The Movie [fav 720p].mp4|chown chmodt" "$RC|$(ls)|$(ls "$ARCHIVE")|$(paste -sd' ' "$TMP/calls")"
+
+for flag in -s -vv; do
+  SetTestName "process-media $flag changes nothing: no chown, chmod, rename or merge"
+  NewMediaDir "the movie [favorite 720p].mp4"; NewArchive
+  RunCmd "yyyy" process-media $flag
+  AssertEqual "0|the movie [favorite 720p].mp4|||2" "$RC|$(ls)|$(ls "$ARCHIVE")|$(cat "$TMP/calls")|$(grep -c '^Rename: ' <<< "$OUT")"
+done
+
+SetTestName "process-media -y and -r go to media-fixtags only"
+NewMediaDir "Movie [favorite 720p].mp4"; NewArchive
+RunCmd "y" process-media -y
+AssertEqual "0|Movie [fav 720p].mp4" "$RC|$(ls "$ARCHIVE")"
+
+SetTestName "findvideo takes -v as a flag"
+NewArchive; touch "$ARCHIVE/A Movie [fav 720p].mp4"
+RunCmd "" findvideo -I -v movie
+AssertEqual "1|0" "$(grep -c '> .*find\|Verbose' <<< "$OUT" | sed 's/^[1-9][0-9]*$/1/')|$(grep -c 'Invalid parameter' <<< "$OUT")"
+
+# ---------- media-fixtitle and media-fixtags: prompts and odd names ----------
+
+SetTestName "media-fixtitle keeps the file for N, as for n, at the delete prompt"
+NewMediaDir "Download [x 720p].mp4.part"; NewArchive
+RunCmd "N" media-fixtitle
+r1="$(ls)"
+RunCmd "n" media-fixtitle
+AssertEqual "Download [x 720p].mp4.part|Download [x 720p].mp4.part" "$r1|$(ls)"
+
+SetTestName "media-fixtitle stops deleting at Q"
+NewMediaDir "One.part" "Two.part"
+RunCmd "Q" media-fixtitle
+AssertEqual "One.part Two.part" "$(ls | paste -sd' ')"
+
+SetTestName "media-fixtitle -s doesn't delete, ask, or count anything"
+NewMediaDir "One.part" "the movie.mp4"
+RunCmd "yyy" media-fixtitle -s
+AssertEqual "One.part the movie.mp4|0|1|1" "$(ls | paste -sd' ')|$(grep -c 'Y/n\|YES/No' <<< "$OUT")|$(grep -c 'Files renamed: 0' <<< "$OUT")|$(grep -c 'Files deleted: 0' <<< "$OUT")"
+
+SetTestName "media-fixtitle and media-fixtags reject -q"
+NewMediaDir "One.part" "the movie.mp4"
+RunCmd "" media-fixtitle -q; r1=$RC
+RunCmd "" media-fixtags -q
+AssertEqual "1|1|One.part the movie.mp4" "$r1|$RC|$(ls | paste -sd' ')"
+
+SetTestName "media-fixtitle renames to the edited name, and a cancelled edit changes nothing"
+NewMediaDir "the movie.mp4"
+RunCmd $'eMy Name\n' media-fixtitle
+r1="$RC|$(ls)"
+NewMediaDir "the movie.mp4"
+RunCmd $'e\n' media-fixtitle
+AssertEqual "0|My Name.mp4|0|the movie.mp4" "$r1|$RC|$(ls)"
+
+SetTestName "media-fixtitle and media-fixtags: -vv changes nothing, as -s"
+NewMediaDir "the movie [favorite 720p].mp4"
+RunCmd "yyy" media-fixtitle -vv
+RunCmd "yyy" media-fixtags -vv
+AssertEqual "the movie [favorite 720p].mp4" "$(ls)"
+
+SetTestName "NormalizeTitle: an upper-case extension on a name without tags"
+AssertEqual "Loud Movie.mp4" "$(NormalizeTitle "loud movie.MP4")"
+
+SetTestName "NormalizeTitle: ? and * in a title"
+AssertEqual "What Now? [x 720p].mp4|Star * Wars.mp4" "$(NormalizeTitle "what now? [x 720p].mp4")|$(NormalizeTitle "star * wars.mp4")"
+
+SetTestName "NormalizeTitle still rejects extra square brackets"
+AssertEqual "" "$(NormalizeTitle "bad [a] [b 720p].mp4")"
+
+SetTestName "media-fixtags -r replaces the resolution wherever it is, and puts it last"
+cat > "$STUBS/exiftool" <<'EOF3'
+#!/bin/bash
+printf '%s\n' "Image Height                    : 720" "Image Width                     : 1280"
+EOF3
+chmod +x "$STUBS/exiftool"
+NewMediaDir "A [1080p classic].mp4" "B [classic 1080p].mp4" "C [4k].mp4"
+RunCmd "" media-fixtags -r -y
+AssertEqual "0|A [classic 720p].mp4,B [classic 720p].mp4,C [720p].mp4" "$RC|$(ls | paste -sd,)"
+
+SetTestName "media-fixtags: a tag like 4kids is not a resolution"
+NewMediaDir "B [4kids].mp4"
+RunCmd "" media-fixtags -y
+r1="$(ls)"
+RunCmd "" media-fixtags -r -y
+AssertEqual "B [4kids 720p].mp4|B [4kids 720p].mp4" "$r1|$(ls)"
+
+SetTestName "media-fixtags works on a title with ?"
+NewMediaDir "What Now? [favorite 720p].mp4"
+RunCmd "" media-fixtags -y
+AssertEqual "0|What Now? [fav 720p].mp4" "$RC|$(ls)"
+
+SetTestName "media-fixtags exits 1 if a file failed"
+NewMediaDir "Bad [a] [b 720p].mp4"
+RunCmd "" media-fixtags -y
+AssertEqual "1|1" "$RC|$(grep -c 'Error Files:' <<< "$OUT")"
+
 # ---------- drbashctl: word lists ----------
 
 SetTestName "drbashctl adds a word to a list and keeps the comment on top"
