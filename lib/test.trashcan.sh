@@ -73,10 +73,11 @@ AssertEqual "0|a,b c,d,d/f,e" "$(Trashcan '' ./-rvv)"
 
 # A second filesystem, like a cloud drive in the home folder. trashcan searched it too, which could take minutes.
 declare -a unshare=(unshare -rm)
-"${unshare[@]}" true 2>/dev/null || unshare=(sudo -n -E unshare -m)
+"${unshare[@]}" true 2>/dev/null || unshare=(sudo -n unshare -m)
 cat > "$testDir/mount.sh" <<EOF2
 #!/bin/bash
-export PATH="$testDir/bin:\$PATH"    # sudo resets it
+# sudo resets the environment, and sudo-rs (Ubuntu 26.04) has no -E
+export PATH="$testDir/bin:\$PATH" DRB_LIB="$lib" DRB_BIN="$testDir/bin" DRB_DATA="$testDir/data" DRB_EDITION=Lite
 mkdir m && mount -t tmpfs none m && mkdir m/e || exit 99
 "\$@"
 rc=\$?
