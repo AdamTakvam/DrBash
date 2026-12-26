@@ -279,7 +279,7 @@ Every .shdata file is a little Bash script that assigns one variable: a list (`a
 * media-fixtitle-patterns.shdata - (sourced) The list `patterns`: regular expressions that will be removed from media filenames. This is different from delete that deletes all files with names matching the pattern. Instead this matches and removes substrings from titles. The installer's version is empty: `patterns=(` / `)`.
 
 # Functional Tests
-They exist! There's a suite for each of the core libraries in `lib/test.*.sh` (arrays, cli, config, datatypes, logging, run, and string), and GitHub Actions runs all of them on every push. Code coverage is still far from comprehensive, but every suite actually fails when it's supposed to now.
+They exist! There's a suite for each of the core libraries in `lib/test.*.sh` (arrays, cli, config, datatypes, logging, run, and string) and one for trashcan, and GitHub Actions runs all of them on every push. Code coverage is still far from comprehensive, but every suite actually fails when it's supposed to now.
 
 To run one, change to `lib/` and execute it:
 

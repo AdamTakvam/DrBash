@@ -11,7 +11,7 @@ jobs:
       # Run every suite even when one of them fails
       fail-fast: false
       matrix:
-        suite: [arrays, cli, config, datatypes, logging, run, string]
+        suite: [arrays, cli, config, datatypes, logging, run, string, trashcan]
     defaults:
       run:
         working-directory: lib
