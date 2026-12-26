@@ -2,7 +2,9 @@
 
 set -o pipefail
 
-source "${DRB_LIB:-/usr/local/lib}/drbash.sh"
+[[ -z "$DRB_LIB" ]] && { echo "Fatal Error: \$DRB_LIB is undefined. Run ./install.sh"; exit 1; }
+
+source "${DRB_LIB}/drbash.sh"
 
 declare APPNAME="process-media"
 

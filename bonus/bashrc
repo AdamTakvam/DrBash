@@ -40,27 +40,30 @@ PATH+=":$HOME/.local/bin"
 ANTHROPIC_API_KEY=''
 
 ### Dr. Bash developer installation procedure:
-#1. addgroup drbash
-#2. usermod -aG drbash $(whoami)
+# Developer machines are assumed to be single-user systems with sudo
+#1. sudo addgroup drbash
+#2. sudo usermod -aG drbash $(whoami)
 #3. sudo chown :drbash /usr/local /usr/local/bin
-#4. sudo chmod 664 /usr/local /usr/local/bin
-#5. ln -s "$HOME/src/DrBash" /usr/local/DrBash
+#4. sudo chmod 775 /usr/local /usr/local/bin
+#5. sudo ln -s "$HOME/src/DrBash" /usr/local/DrBash
 
 ### Dr. Bash environment variables
-export DRB_EDITION="Full"		   	# ***
-export DRB_DATA="$HOME/.DrBash"            	# ***
-export DRB_SRC="/usr/local/DrBash"        	# ***
-export DRB_SRC_NET="$DRB_SRC/dotnet" 		# ***
-export DRB_LIB="$DRB_SRC/lib"             	# ***
-export DRB_ENV="$DRB_SRC/env"             	# ***
-export DRB_BIN="/usr/local/bin"            	# *** 
-if [[ $DRB_EDITION == "Full" ]]; then	   	# ***
-  export DRB_MEDIA_NET="$DRB_SRC/media.net"  	# ***
-  export DRB_MEDIA_LIB="$DRB_SRC/media.lib"  	# ***
-  export DRB_MEDIA_REPO="$HOME/Videos"       	# ***
-  export MEDIAUSER="smbadmin"               	# ***
-  export MEDIAGROUP="smbusers"               	# ***
-fi						# ***
+export DRB_EDITION="Full"		   		# ***
+export DRB_DATA="$HOME/.DrBash"            		# ***
+export DRB_SRC="/usr/local/DrBash"        		# ***
+export DRB_SRC_NET="$DRB_SRC/dotnet" 			# ***
+export DRB_LIB="$DRB_SRC/lib"             		# ***
+export DRB_ENV="$DRB_SRC/env"             		# ***
+export DRB_BIN="/usr/local/bin"            		# *** 
+if [[ $DRB_EDITION == "Full" ]]; then	   		# ***
+  export DRB_MEDIA_NET="$DRB_SRC/media.net"  		# ***
+  export DRB_MEDIA_LIB="$DRB_SRC/media.lib"  		# ***
+  export DRB_MEDIA_REPO="$HOME/Videos"       		# ***
+  export DRB_MEDIA_STAGING="$DRB_MEDIA_REPO/Incoming"	# ***
+  export DRB_MEDIA_EXTS=(mp4 avi)			# ***
+  export MEDIAUSER="smbadmin"               		# ***
+  export MEDIAGROUP="smbusers"               		# ***
+fi							# ***
 
 # Add DR. Bash bin directory to PATH
 [[ "$PATH" =~ $DRB_BIN ]] || PATH+=":$DRB_BIN"
@@ -90,8 +93,8 @@ alias clr='cls'
 
 # file listing
 export LS_OPTIONS='-h --color=auto --group-directories-first'
-alias ls="ls $LS_OPTIONS $@"
-alias ll="ll $LS_OPTIONS $@"  
+alias ls="ls $LS_OPTIONS"
+alias ll="ll $LS_OPTIONS"  
 eval "`dircolors`"
 
 alias l='ls -1A'

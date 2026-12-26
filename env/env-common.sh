@@ -25,3 +25,8 @@ IsZshShell() {
     return 1
   fi
 }
+
+# Prints all of the variables defined for configuring Dr. Bash
+PrintDrBashVars() {
+  printenv | grep -E '(DRB_*|MEDIAUSER|MEDIAGROUP)' | sort
+}

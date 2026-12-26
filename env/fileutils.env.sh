@@ -38,6 +38,9 @@ shfs() {
 # Check for potentially problematic filenames
 #
 
+# Just in case you actually wanted to be able to make sense of the value returned from FilenameComtainsSpecialChars() 
+bin() { echo "obase=2; $1" | bc; }
+
 # Checks whether the specified string (intended for filenames) contains special characters
 # + $1 = The filename to check (use quotes!)
 # + $2 = (opt) the literal value 'q' or '-q' to suppress stdout
@@ -75,7 +78,7 @@ FilenameContainsSpecialChars() {
   local -a names=(spaces newlines nulls double-quotes single-quotes pipes colons slashes backslashes less-thans greater-thans asterisks)
 
   declare -gi FILENAME_SPECIAL_CHARS=0
-  [ -z "$file" ] && return 0
+  [[ -z "$file" ]] && return 0
 
   for (( i=0; i < ${#chars[@]}; i++, bit*=2 )); do
     if [[ -n "${chars[$i]}" && "$file" == *"${chars[$i]}"* ]]; then
@@ -90,23 +93,23 @@ FilenameContainsSpecialChars() {
   fi
   (( bit *= 2 ))
 
-  if [ "$file" == '.' ]; then
+  if [[ "$file" == '.' ]]; then
     echoStr+=' single_dot'
     (( retval |= bit ))
   fi
   (( bit *= 2 ))
 
-  if [ "$file" == '..' ]; then
+  if [[ "$file" == '..' ]]; then
     echoStr+=' two_dots'
     (( retval |= bit ))
   fi
 
   FILENAME_SPECIAL_CHARS=$retval
-  [ -z "$2" ] && echo -n "${echoStr:1}"
-  return $(( retval & 255 ))   # Exit codes stop at 255: the full bitfield is in FILENAME_SPECIAL_CHARS
+  [[ -z "$2" ]] && echo "$(bin $retVal):${echoStr:-No special characters}"
+  (( retval == 0 )) && return 1 || return 0 	# No, it's not backwards...
 }
 
-### Example of how to use FilenameContainsSpecialChars by return code
+### Example of how to use FilenameContainsSpecialChars by returned variable value.
 #
 # Checks whether the specified filename contains newlines 
 # + $1 = The filename to check (use quotes!)
@@ -115,12 +118,13 @@ FilenameContainsSpecialChars() {
 # - retval =  0 if $1 contains newlines
 #             1 if $1 does not contain newlines
 FilenameContainsNewlines_Ex1() {
-  FilenameContainsSpecialChars "$1" >/dev/null
-  if (( $? & 2 )); then
-    [ -z "$2" ] && echo -n "true"
-    return 0
-  else
-    return 1
+  if FilenameContainsSpecialChars "$1" >/dev/null; then
+    if (( $FILENAME_SPECIAL_CHARS & 2 )); then
+      [ -z "$2" ] && echo -n "true"
+      return 0
+    else
+      return 1
+    fi
   fi
 }
 
@@ -133,8 +137,8 @@ FilenameContainsNewlines_Ex1() {
 # - retval =  0 if $1 contains newlines
 FilenameContainsNewlines_Ex2() {
   specChars="$(FilenameContainsSpecialChars "$1")"
-  if [ "$(echo "$specChars" | grep 'newlines' )" ]; then
-    [ -z "$2" ] && echo -n "true"
+  if [[ "$(echo "$specChars" | grep -q 'newlines' )" ]]; then
+    [[ -z "$2" ]] && echo -n "true"
     return 0
   else
     return 1
@@ -146,7 +150,24 @@ FilenameContainsNewlines_Ex2() {
 #
 
 FindInFiles() {
-  grep -EIHisnr --context=1 --devices=skip --exclude=*.mp4 --color=auto "$1" "${2:-*}"
+  FindInFiles_Help() {
+    tabs 4
+    echo "Returns a list of files that contains the specified regular experession."
+    echo
+    echo "Usage: FindInFiles PATTERN [FILES]"
+    echo 
+    echo -e "PATTERN\t\tA regular expression"
+    echo -e "[FILES]\t\t(optional) A path and/or filename glob"
+    echo -e "\t\t\tBy default, search the current directory."
+    echo -e "\t\t\tNote: Search recurses into subdirectories."
+    echo
+  }
+
+  if [[ "$1" == "-h" ]]; then
+    FindInFiles_Help
+  else
+    grep -EIHinr --context=1 --devices=skip --exclude="*.mp4" --color=auto "$1" "${2:-.}"
+  fi
 }
 alias search=FindInFiles
 

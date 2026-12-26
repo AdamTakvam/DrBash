@@ -80,6 +80,8 @@ InstallCorrupted() {
 
 # Writes the Dr. Bash environment variables to ~/.bashrc.d/drbash.sh, and offers to add the loop that reads ~/.bashrc.d
 # to ~/.bashrc (-a adds it without asking).
+#
+# TODO: Just because this was once necessary doesn't mean that it is still necessary. We wrote these variable to .bashrc when there wasn't any other option. But now we have global.conf and media-scripts.conf just sitting there with their thumbs up their asses. We should try writing these values there and then make sure everything still works without any of these being defined in the terminal environment. If so, then we can drop this whole .bashrc mess entirely. 
 ShowSalutation() {
   # The scripts run as child processes, so the variables must be exported.
   declare -a setvars
@@ -94,6 +96,8 @@ ShowSalutation() {
     setvars+=("export DRB_MEDIA_NET=\"$DRB_MEDIA_NET\"")
     setvars+=("export DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
     setvars+=("export DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
+    setvars+=("export DRB_MEDIA_STAGING=\"\$DRB_MEDIA_REPO\Staging\"")
+    setvars+=("export DRB_MEDIA_EXTS=(mp4 avi)")
 #    setvars+=("export MEDIAUSER=\"$MEDIAUSER\"")
 #    setvars+=("export MEDIAGROUP=\"$MEDIAGROUP\"")
   fi

@@ -32,6 +32,13 @@ killproc() {
   sudo bash -c "ps -ef | grep "$process" | awk '{ print $2 }' | xargs kill"
 }
 
+# Kill and restart KDE Plasma when some plugin goes crazy and eats up all your memory.
+restart-kde() {
+  killall plasmashell
+  nohup plasmashell &
+}
+
+
 # Limit how much CPU time is allocated to the specified process
 # $1 = Process name or regex or PID
 throttle() {
@@ -52,10 +59,11 @@ high_cpu_pid() {
 }
 # export -f high_cpu_pid
 
-# Lists the executable files installed by the given package
-# + $1 = The package that you want to run stuff from
-# - stdout: A list of hot and juicy executables
+# Prints the package that a given executable was installed from.
+# Inspired by Fedora's dnf
+# + $1 = An unqualified executable filename
+# - stdout: The package it was installed from
 whatprovides() {
   dpkg -S "$(/usr/bin/which "$1")" | cut -d: -f1
 }
-# export -f exefrom
+# export -f whatprovides

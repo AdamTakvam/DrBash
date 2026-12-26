@@ -295,6 +295,19 @@ LogDebugError() {
 }
 export -f LogDebugError
 
+# Writes the specified message to the log and then your app dies
+# Bypasses QUIET flag
+# + $1 = The message to write (supports escaped control characters)
+# + $2 = (opt) Exit code (integer) [default: 1]
+# + stdin = The message to write (supports escaped control characters)
+# - stderr = The message
+LogFatalError() {
+  [[ "$1" ]] && LogErrorCovert "$(ColorText LRED "Fatal Error: $1")"
+  local -i retVal="${2:-1}"
+  exit $retVal
+}
+export -f LogFatalError
+
 #
 # -------------------- Pretty Printing ---------------------------------------
 #
