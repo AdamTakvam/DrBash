@@ -34,6 +34,39 @@ jobs:
       - name: Run media script tests
         run: bash media.lib/test.media.sh
 
+  # Dr. Bash is made for Debian, so all Bash suites also run there: in one job, because most of them take seconds
+  test-debian:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:13
+      options: --privileged    # The trashcan suite mounts a filesystem
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # The container has only root and few packages. The suites need a normal user who can use sudo.
+      - name: Prepare Debian
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends sudo bsdextrautils file libimage-exiftool-perl mediainfo
+          useradd -m -s /bin/bash -G sudo tester
+          echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
+          chown -R tester: .
+
+      - name: Run all Bash tests
+        run: |
+          cat > /tmp/run-tests.sh <<'EOF'
+          failed=()
+          for suite in lib/test.*.sh media.lib/test.media.sh; do
+            echo "::group::$suite"
+            ( cd "$(dirname "$suite")" && DRB_LIB="$PWD/../lib" bash "./$(basename "$suite")" ) || failed+=("$suite")
+            echo "::endgroup::"
+          done
+          (( ${#failed[@]} )) && { echo "Failed: ${failed[*]}"; exit 1; }
+          echo "All suites passed."
+          EOF
+          runuser -u tester -- env HOME=/home/tester bash /tmp/run-tests.sh
+
   test-dotnet:
     runs-on: ubuntu-latest
     steps:
