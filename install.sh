@@ -96,8 +96,8 @@ ShowSalutation() {
     setvars+=("export DRB_MEDIA_NET=\"$DRB_MEDIA_NET\"")
     setvars+=("export DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
     setvars+=("export DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
-    setvars+=("export DRB_MEDIA_STAGING=\"\$DRB_MEDIA_REPO\Staging\"")
-    setvars+=("export DRB_MEDIA_EXTS=(mp4 avi)")
+    setvars+=("export DRB_MEDIA_STAGING=\"\$DRB_MEDIA_REPO/Staging\"")
+    setvars+=("export DRB_MEDIA_EXTS=\"mp4 avi\"")
 #    setvars+=("export MEDIAUSER=\"$MEDIAUSER\"")
 #    setvars+=("export MEDIAGROUP=\"$MEDIAGROUP\"")
   fi

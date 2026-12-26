@@ -60,7 +60,7 @@ if [[ $DRB_EDITION == "Full" ]]; then	   		# ***
   export DRB_MEDIA_LIB="$DRB_SRC/media.lib"  		# ***
   export DRB_MEDIA_REPO="$HOME/Videos"       		# ***
   export DRB_MEDIA_STAGING="$DRB_MEDIA_REPO/Incoming"	# ***
-  export DRB_MEDIA_EXTS=(mp4 avi)			# ***
+  export DRB_MEDIA_EXTS="mp4 avi"			# ***
   export MEDIAUSER="smbadmin"               		# ***
   export MEDIAGROUP="smbusers"               		# ***
 fi							# ***

@@ -38,17 +38,18 @@ shfs() {
 # Check for potentially problematic filenames
 #
 
-# Just in case you actually wanted to be able to make sense of the value returned from FilenameComtainsSpecialChars() 
+# Just in case you actually wanted to be able to make sense of the value returned from FilenameContainsSpecialChars() 
 bin() { echo "obase=2; $1" | bc; }
 
 # Checks whether the specified string (intended for filenames) contains special characters
 # + $1 = The filename to check (use quotes!)
 # + $2 = (opt) the literal value 'q' or '-q' to suppress stdout
-# - stdout = A space-delimited list of the types of special characters found
+# - stdout = The bitfield in binary, a colon, and a space-delimited list of the types of special characters found (e.g. 11: spaces newlines)
 #             The exact names of the special chars are in single-quotes in the retval description below
-#             If none are found or $2 specified, then nothing
+#             If none are found: 0:No special characters. If $2 is specified, then nothing
 # - FILENAME_SPECIAL_CHARS = Bitfield reflecting the types of special characters detected (table below)
-# - retval =  The same bitfield, but only its first 8 bits (1-128): exit codes stop at 255
+# - retval =  0 if $1 contains special characters
+#             1 if it doesn't
 #     Binary      Dec   Meaning                             Comment
 #                0 0     $1 contains no special characters
 #                1 1     $1 contains 'spaces'               Will we ever get to a point where this just works?
@@ -78,7 +79,7 @@ FilenameContainsSpecialChars() {
   local -a names=(spaces newlines nulls double-quotes single-quotes pipes colons slashes backslashes less-thans greater-thans asterisks)
 
   declare -gi FILENAME_SPECIAL_CHARS=0
-  [[ -z "$file" ]] && return 0
+  [[ -z "$file" ]] && return 1
 
   for (( i=0; i < ${#chars[@]}; i++, bit*=2 )); do
     if [[ -n "${chars[$i]}" && "$file" == *"${chars[$i]}"* ]]; then
@@ -105,7 +106,7 @@ FilenameContainsSpecialChars() {
   fi
 
   FILENAME_SPECIAL_CHARS=$retval
-  [[ -z "$2" ]] && echo "$(bin $retVal):${echoStr:-No special characters}"
+  [[ -z "$2" ]] && echo "$(bin $retval):${echoStr:-No special characters}"
   (( retval == 0 )) && return 1 || return 0 	# No, it's not backwards...
 }
 
@@ -122,10 +123,9 @@ FilenameContainsNewlines_Ex1() {
     if (( $FILENAME_SPECIAL_CHARS & 2 )); then
       [ -z "$2" ] && echo -n "true"
       return 0
-    else
-      return 1
     fi
   fi
+  return 1
 }
 
 ### Example of how to use FilenameContainsSpecialChars by standard output
@@ -137,7 +137,7 @@ FilenameContainsNewlines_Ex1() {
 # - retval =  0 if $1 contains newlines
 FilenameContainsNewlines_Ex2() {
   specChars="$(FilenameContainsSpecialChars "$1")"
-  if [[ "$(echo "$specChars" | grep -q 'newlines' )" ]]; then
+  if grep -q 'newlines' <<< "$specChars"; then
     [[ -z "$2" ]] && echo -n "true"
     return 0
   else
@@ -152,7 +152,7 @@ FilenameContainsNewlines_Ex2() {
 FindInFiles() {
   FindInFiles_Help() {
     tabs 4
-    echo "Returns a list of files that contains the specified regular experession."
+    echo "Returns a list of files that contains the specified regular expression."
     echo
     echo "Usage: FindInFiles PATTERN [FILES]"
     echo 
