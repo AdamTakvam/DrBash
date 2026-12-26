@@ -33,9 +33,11 @@ killproc() {
 }
 
 # Kill and restart KDE Plasma when some plugin goes crazy and eats up all your memory.
+# Waits for the old one to quit (only one can run at a time). If it hasn't after 10 seconds, it gets killed the hard way.
 restart-kde() {
-  killall plasmashell
-  nohup plasmashell &
+  timeout 10 killall -q -w -u "$(id -un)" plasmashell
+  [[ $? == 124 ]] && killall -q -w -KILL -u "$(id -un)" plasmashell
+  nohup plasmashell >/dev/null 2>&1 &
 }
 
 
