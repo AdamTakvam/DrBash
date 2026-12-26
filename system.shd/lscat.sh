@@ -74,7 +74,7 @@ ParseCLI() {
       -h)
         Help
         exit 0 ;;
-      *($(LogParamsCase))* )
+      $(LogParamsCase))
         : ;;
       -d)
         followDirLinks=1 ;;

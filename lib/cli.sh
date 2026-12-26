@@ -17,6 +17,12 @@ IsNamedParam() {
   [[ "$1" =~ ^--[A-Za-z0-9_]+=.*$ ]]
 } 
 
+# Determines whether the given parameter is one or more simple flags (e.g. -r or -rvv)
+# Unlike IsFlagParam, this takes combined flags and doesn't depend on $NUM_FLAG_CHARS.
+IsSimpleFlagParam() {
+  [[ "$1" =~ ^-[A-Za-z0-9]+$ ]]
+}
+
 # Determines whether the given parameter is stand alone
 IsStandAloneParam() {
   [[ "$1" != -* ]]
@@ -72,13 +78,23 @@ GetParamValue() {
 #   (honoring '...', "..." and \ escapes) WITHOUT evaluating anything in it.
 # + $1 = The name of an array to receive the words
 # + stdin = The text to split
+# - Returns:  0  Success
+#           1  The text can't be split (e.g. a quote without its partner). The array is empty.
 _Cli_ReadStdinWords() {
   local -n _words="$1"
   local _w
   _words=()
   while IFS= read -r -d '' _w; do
     _words+=("$_w")
-  done < <(xargs -r printf '%s\0')
+  done < <(xargs -r printf '%s\0' && printf 'ok\0')
+
+  # Without the ok at the end, xargs failed and the list is incomplete
+  if (( ! ${#_words[@]} )) || [[ "${_words[-1]}" != ok ]]; then
+    _words=()
+    LogError "Can't read the parameters from stdin. Names with spaces or quotes in them must be quoted."
+    return 1
+  fi
+  unset '_words[-1]'
 }
 
 # Combines individual simple flag parameters into one combined parameter
@@ -97,14 +113,14 @@ CombineParams() {
   if IsPipedDataParam "${_in[-1]}"; then
     unset '_in[-1]'
     local -a _stdin
-    _Cli_ReadStdinWords _stdin
+    _Cli_ReadStdinWords _stdin || return 1
     _in+=("${_stdin[@]}")
   fi
 
   local _flags='' p
   local -i _slot=-1
   for p in "${_in[@]}"; do
-    if [[ "$p" =~ ^-[a-zA-Z0-9]+$ ]]; then
+    if IsSimpleFlagParam "$p"; then
       if (( _slot < 0 )); then
         _slot=${#_out[@]}
         _out+=("")
@@ -239,7 +255,8 @@ ParseParameters() {
   if (( ${#_ARGS[@]} )) && IsPipedDataParam "${_ARGS[-1]}"; then
     unset '_ARGS[-1]'
     local -a _stdin
-    _Cli_ReadStdinWords _stdin
+    _Cli_ReadStdinWords _stdin || return 1
+    _ParseCLI "${_stdin[@]}"    # -v, -vv and -q: drbash.sh only saw the ones on the command line
     _ARGS+=("${_stdin[@]}")
   fi
 

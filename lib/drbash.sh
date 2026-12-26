@@ -129,6 +129,10 @@ source "$DRB_LIB/cli.sh"
 # Log(), ColorText(), SysLog(), etc.
 = "$DRB_LIB/logging.sh"
 
+# Turn on -v, -vv (simulation mode), and -q if the calling script was run with them.
+# = doesn't pass the script's command line on to the file it loads, but this file can still see it.
+_ParseCLI "$@"
+
 # That's right bitches! I don't hear you complaining about source being .
 
 # So, Dr. Bash has it's own version of source called =. Fight me!

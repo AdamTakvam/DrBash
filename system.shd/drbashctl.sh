@@ -1,6 +1,6 @@
 #!/bin/bash
 
-source "${DRB_LIB}/drbash.sh"
+source "${DRB_LIB}/drbash.sh" ""    # "": -v is the version here, not verbose logging
 
 declare -r APPNAME='drbashctl'
 

@@ -5,6 +5,18 @@ source "${DRB_LIB:-/usr/local/lib}/logging.sh"
 source "${DRB_LIB:-/usr/local/lib}/cli.sh"
 source "${DRB_LIB:-/usr/local/lib}/test.sh"
 
+# IsSimpleFlagParam()
+
+for p in -v -rvv -9; do
+  SetTestName "IsSimpleFlagParam $p"
+  IsSimpleFlagParam "$p"; AssertTrue $?
+done
+
+for p in '' - -- --name -a=1 '-a b' abc ./-a; do
+  SetTestName "IsSimpleFlagParam '$p' (not one)"
+  IsSimpleFlagParam "$p"; AssertFalse $?
+done
+
 # GetParamName()
 
 SetSubtestName 'GetParamName -r=1' 'a'
@@ -133,6 +145,13 @@ Reset
 SetSubtestName 'ParseParameters "a b"' 'j'
 ParseParameters 'flags' 'namedParams' 'anonParams' "a b"
 AssertEqual 'a b' "${anonParams[0]}"
+Reset
+
+SetTestName 'ParseParameters --: -vv from stdin turns on simulation mode, as on the command line'
+AssertEqual '1' "$(unset QUIET VERBOSE DEBUG; ParseParameters 'flags' 'namedParams' 'anonParams' -- <<< "-avv x" >/dev/null; echo "${DEBUG:-0}")"
+
+SetTestName 'ParseParameters --: an unbalanced quote on stdin is an error'
+ParseParameters 'flags' 'namedParams' 'anonParams' -- <<< "a Bob's file" 2>/dev/null; AssertEqual 1 $?
 Reset
 
 # CombineParams()

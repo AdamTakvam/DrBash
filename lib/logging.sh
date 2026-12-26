@@ -635,8 +635,8 @@ LogParamsHelp() {
   declare -i v=1 vv=1 q=1
   
   for p in "$@"; do
-    paramName=$(GetParamName "$p")
-    enable=$(GetParamValue "$p")
+    paramName="${p%%=*}"
+    enable="${p#*=}"
 
     case $paramName in
       -v)
@@ -690,21 +690,26 @@ export LOGPARAMS
 shopt -s extglob    # You can turn this off after parsing the command line if you need to
 
 LogParamsCase() {
-  caseStr="$(printf '%s | ' "${LOGPARAMS[@]}")"
-  printf '%s' "${caseStr::-2}"
+  # One extended glob: a | that comes from an expansion does not separate case patterns
+  local IFS='|'
+  printf '@(%s)' "${LOGPARAMS[*]}"
 }
 export -f LogParamsCase
 
+# Turns on the logging mode that the script was run with: -v, -vv or -q, alone or combined with other flags (e.g. -rvv).
+# drbash.sh and general.sh call this, so scripts that source one of those don't have to.
+# + $@ = The command-line parameters of the script
 _ParseCLI() {
   # Transparently parse certain reserved flags from CLI parameters
   for param in "$@"; do
+    IsSimpleFlagParam "$param" || continue
     case "$param" in
-      -vv)
-        LogEnableDebug ;;
-      -v) 
-        LogEnableVerbose ;;
-      -q)
+      *q*)
         LogEnableQuiet ;;
+      *v*v*)
+        LogEnableDebug ;;
+      *v*)
+        LogEnableVerbose ;;
     esac
   done
 }
@@ -969,7 +974,7 @@ ColorTextCSB() {
   return 0
 }
 
-# This function is called when this file is sourced
+# general.sh calls this with the command line of the script
 _LogMain() {
   _ParseCLI "$@"
 }
