@@ -37,7 +37,7 @@ for p in "$@"; do
   esac
 done
 
-declare -ar FAILWORDS=(DEGRADED REMOVED OFFLINE)
+declare -ar FAILWORDS=(DEGRADED REMOVED OFFLINE FAULTED UNAVAIL SUSPENDED)
 declare -ar SUCCESSWORDS=(ONLINE)
 
 # See if there are any errors on the storage arrays. If so, display the status.
@@ -45,15 +45,13 @@ statsDisplay="\n$(zpool status $pool_id)"
 colorDisplay="$statsDisplay"
 
 for word in "${FAILWORDS[@]}"; do
-  wordColor="$(ColorText LRED $word -s)"
-  colorDisplay="$(echo "$colorDisplay" | sed -E "s/$word/$wordColor/g")"
+  colorDisplay="${colorDisplay//"$word"/"$(ColorText LRED "$word")"}"
 done
 
 [ "$statsDisplay" != "$colorDisplay" ] && hasErrors=1
 
 for word in "${SUCCESSWORDS[@]}"; do
-  wordColor="$(ColorText LGREEN $word -s)"
-  colorDisplay="$(echo "$colorDisplay" | sed -E "s/$word/$wordColor/g")"
+  colorDisplay="${colorDisplay//"$word"/"$(ColorText LGREEN "$word")"}"
 done
 
 if [ "$hasErrors" == "1" ] || [ "$showHealthy" == "1" ]; then
