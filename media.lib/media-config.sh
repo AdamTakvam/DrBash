@@ -95,8 +95,8 @@ SplitMediaName() {
 }
 
 # Succeeds if renaming file $1 to $2 would overwrite a different file
-# + $1 = Current file name (in the current directory)
-# + $2 = New file name
+# + $1 = Current file name (with or without a path)
+# + $2 = New file name (with the same path)
 # Note: On a case-insensitive file system (e.g. a Windows share), -e finds the file under any
 #   spelling, and -ef doesn't always see that it's the same file. So for a rename that only
 #   changes case, only an entry listed with exactly the new spelling counts as a different file.
@@ -104,7 +104,7 @@ NameTaken() {
   [ -e "$2" ] || return 1
   [ "$1" -ef "$2" ] && return 1
   if [[ "${1,,}" == "${2,,}" ]]; then
-    ls -1A | grep -Fxq -- "$2" || return 1
+    ls -1A -- "$(dirname -- "$2")" | grep -Fxq -- "${2##*/}" || return 1
   fi
   return 0
 }

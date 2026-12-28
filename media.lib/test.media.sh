@@ -1,16 +1,15 @@
 #!/bin/bash
 
-# Functional tests for the media scripts (media-fixtags, media-fixtitle) and the
+# Functional tests for the media scripts (media-fixname and others) and the
 #   media data files the installer creates.
 # Every test runs the real scripts against throwaway files in a temp directory.
 # Run from anywhere: bash media.lib/test.media.sh
-# Note: media-fixtags Requires libimage-exiftool-perl and will install it if it's missing.
+# Note: media-fixname Requires libimage-exiftool-perl and will install it if it's missing.
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 export DRB_LIB="$REPO/lib"
 export DRB_SRC="$REPO"
-export DRB_MEDIA_LIB="$REPO/media.lib"
 export DRB_EDITION=Full
 
 source "$DRB_LIB/test.sh"
@@ -21,6 +20,11 @@ trap 'rm -rf "$TMP"' EXIT
 export DRB_DATA="$TMP/data"
 mkdir -p "$DRB_DATA"
 touch "$DRB_DATA/global.conf" "$DRB_DATA/media-scripts.conf"
+
+# Never the real media library: the shell that runs the tests can have its folders in these variables
+unset "${!DRB_MEDIA_@}"
+export DRB_MEDIA_LIB="$REPO/media.lib" DRB_MEDIA_NET="$REPO/media.net" DRB_MEDIA_REPO="$TMP/repo" DRB_BIN="$TMP/bin"
+mkdir -p "$DRB_MEDIA_REPO"
 
 # Load the installer's functions without running the installer
 eval "$(sed -n '/^WriteMediaList()/,/^}/p;/^InstallMediaConfig()/,/^}/p' "$REPO/install.sh")"
@@ -42,9 +46,10 @@ RunMedia() {
   RC=$?
 }
 
-# Runs NormalizeTitle() from media-fixtitle on one file name
+# Applies the title rules of media-fixname to one file name; the tags stay as they are
 NormalizeTitle() {
-  bash -c 'source "$1"; ReadConfig; NormalizeTitle "$2"' _ "$REPO/media.shd/media-fixtitle.sh" "$1" 2>/dev/null
+  bash -c 'source "$1"; ReadConfig; SplitMediaName "$2" title tags ext && JoinName "$(NormalizeTitle "$title")" "$tags" "$ext"' \
+    _ "$REPO/media.shd/media-fixname.sh" "$1" 2>/dev/null
 }
 
 # ---------- Installer: media data files ----------
@@ -78,6 +83,9 @@ InstallMediaConfig
 AssertEqual "mine" "$(cat "$DRB_DATA/media-fixtitle-abbr.shdata")"
 rm "$DRB_DATA/media-fixtitle-abbr.shdata"
 InstallMediaConfig
+
+# The tests set the repository themselves (a .conf file wins over the environment)
+sed -i '/DRB_MEDIA_REPO=/d' "$DRB_DATA/media-scripts.conf"
 
 # ---------- Data file format ----------
 
@@ -158,7 +166,7 @@ cp "$TAGFIXES_FILE" "$TMP/tagfixes.new"
 printf '%s\n' '# c' '(' "  ['(^|\s)(favorite)(\s|\$)']='\1fav\3'" ')' > "$TAGFIXES_FILE"
 cp "$TAGFIXES_FILE" "$TMP/tagfixes.oldformat"
 NewMediaDir "Movie [favorite 1080p].mp4"
-RunMedia media-fixtags -y "Movie [favorite 1080p].mp4"
+RunMedia media-fixname -y "Movie [favorite 1080p].mp4"
 AssertEqual "0 Movie [fav 1080p].mp4|declare -A tagfixes=(|same" "$RC $(ls)|$(sed -n 2p "$TAGFIXES_FILE")|$(cmp -s "$TAGFIXES_FILE.old" "$TMP/tagfixes.oldformat" && echo same)"
 
 SetTestName "A converted tag fixes file reads back the same in a fresh shell"
@@ -167,13 +175,13 @@ AssertEqual '(^|\s)(favorite)(\s|$)=\1fav\3' "$(bash -c 'source "$1"; for k in "
 SetTestName "A dictionary file without declare -A is reported"
 echo "tagfixes=([a]='b')" > "$TAGFIXES_FILE"
 NewMediaDir "Movie [favorite 480p].mp4"
-RunMedia media-fixtags -y "Movie [favorite 480p].mp4"
+RunMedia media-fixname -y "Movie [favorite 480p].mp4"
 AssertEqual "1|Movie [favorite 480p].mp4" "$(grep -c 'Tag Fixes file is not a valid associative array' <<< "$OUT")|$(ls)"
 
 SetTestName "A new-format dictionary file with a syntax error is reported"
 printf '%s\n' "declare -A tagfixes=(" "  [bad" > "$TAGFIXES_FILE"
 NewMediaDir "Movie [favorite 480p].mp4"
-RunMedia media-fixtags -y "Movie [favorite 480p].mp4"
+RunMedia media-fixname -y "Movie [favorite 480p].mp4"
 AssertEqual "1|Movie [favorite 480p].mp4" "$(grep -c 'Tag Fixes file is not a valid associative array' <<< "$OUT")|$(ls)"
 cp "$TMP/tagfixes.new" "$TAGFIXES_FILE"
 /bin/rm -f "$TAGFIXES_FILE.old"
@@ -199,35 +207,35 @@ echo "# c" > "$OLDDICT"
 DataShell 'declare -A d; ReadDataDict "'"$OLDDICT"'" autotags d; echo "rc=$? ${#d[@]}"'
 AssertEqual "rc=0 0|# c|declare -A autotags=(|)" "$(tail -n1 <<< "$OUT")|$(paste -sd'|' "$OLDDICT")"
 
-SetTestName "media-fixtitle help shows the list entries, not the Bash syntax"
-RunMedia media-fixtitle -h
+SetTestName "media-fixname help shows the list entries, not the Bash syntax"
+RunMedia media-fixname -h
 AssertEqual "0|1" "$(grep -c 'abbr=(\|filler=(\|patterns=(\|delete=(' <<< "$OUT")|$(grep -c 'HD VHS DVD' <<< "$OUT")"
 
-# ---------- media-fixtags ----------
+# ---------- media-fixname ----------
 # Every test file already has a resolution tag, so the resolution never has to be probed.
 
-SetTestName "media-fixtags applies a tag fix"
+SetTestName "media-fixname applies a tag fix"
 NewMediaDir "Movie [favorite 1080p].mp4"
-RunMedia media-fixtags -y "Movie [favorite 1080p].mp4"
+RunMedia media-fixname -y "Movie [favorite 1080p].mp4"
 AssertEqual "0 Movie [fav 1080p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags doesn't report a successful rename as an error"
-AssertSubstring "No errors detected!" "$OUT"
+SetTestName "media-fixname doesn't report a successful rename as an error"
+AssertSubstring "Files failed: 0" "$OUT"
 
-SetTestName "media-fixtags counts the rename"
+SetTestName "media-fixname counts the rename"
 AssertSubstring "Files renamed: 1" "$OUT"
 
-SetTestName "media-fixtags leaves tags without a fix alone"
+SetTestName "media-fixname leaves tags without a fix alone"
 NewMediaDir "Other [classic 720p].mp4"
-RunMedia media-fixtags -y "Other [classic 720p].mp4"
+RunMedia media-fixname -y "Other [classic 720p].mp4"
 AssertEqual "0 Other [classic 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags simulation (-s) doesn't rename"
+SetTestName "media-fixname simulation (-s) doesn't rename"
 NewMediaDir "Movie [favorite 1080p].mp4"
-RunMedia media-fixtags -s -y "Movie [favorite 1080p].mp4"
+RunMedia media-fixname -s -y "Movie [favorite 1080p].mp4"
 AssertEqual "Movie [favorite 1080p].mp4" "$(ls)"
 
-SetTestName "media-fixtags applies several regex tag fixes from a multi-line file"
+SetTestName "media-fixname applies several regex tag fixes from a multi-line file"
 cp "$TAGFIXES_FILE" "$TMP/tagfixes.bak"
 cat > "$TAGFIXES_FILE" <<'EOF'
 ( \
@@ -236,25 +244,25 @@ cat > "$TAGFIXES_FILE" <<'EOF'
 )
 EOF
 NewMediaDir "Clip [compilation adam.fav 720p].mp4"
-RunMedia media-fixtags -y "Clip [compilation adam.fav 720p].mp4"
+RunMedia media-fixname -y "Clip [compilation adam.fav 720p].mp4"
 AssertEqual "0 Clip [comp fav 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags creates the default tag fixes file when it's missing, same as the installer's"
+SetTestName "media-fixname creates the default tag fixes file when it's missing, same as the installer's"
 rm "$TAGFIXES_FILE"
 NewMediaDir "Movie [favorite 480p].mp4"
-RunMedia media-fixtags -y "Movie [favorite 480p].mp4"
+RunMedia media-fixname -y "Movie [favorite 480p].mp4"
 AssertEqual "$(cat "$TMP/tagfixes.bak")" "$(cat "$TAGFIXES_FILE" 2>&1)"
 
-SetTestName "media-fixtags applies the default it just created"
+SetTestName "media-fixname applies the default it just created"
 AssertEqual "Movie [fav 480p].mp4" "$(ls)"
 
-SetTestName "media-fixtags reports a malformed tag fixes file"
+SetTestName "media-fixname reports a malformed tag fixes file"
 echo "([oops]='x'" > "$TAGFIXES_FILE"
 NewMediaDir "Movie [favorite 480p].mp4"
-RunMedia media-fixtags -y "Movie [favorite 480p].mp4"
+RunMedia media-fixname -y "Movie [favorite 480p].mp4"
 AssertSubstring "not a valid associative array" "$OUT"
 
-SetTestName "media-fixtags leaves files alone when the tag fixes file is malformed"
+SetTestName "media-fixname leaves files alone when the tag fixes file is malformed"
 AssertEqual "Movie [favorite 480p].mp4" "$(ls)"
 
 cat > "$TAGFIXES_FILE" <<'EOF'
@@ -267,42 +275,42 @@ cat > "$TAGFIXES_FILE" <<'EOF'
 )
 EOF
 
-SetTestName "media-fixtags fixes neighbouring tags in one run, with either whole-tag style"
+SetTestName "media-fixname fixes neighbouring tags in one run, with either whole-tag style"
 NewMediaDir "Clip [scifi documentary noir 720p].mp4"
-RunMedia media-fixtags -y "Clip [scifi documentary noir 720p].mp4"
+RunMedia media-fixname -y "Clip [scifi documentary noir 720p].mp4"
 AssertEqual "0 Clip [sci.fi doc film.noir 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags removes duplicate tags, keeping the first, including ones a fix splits off"
+SetTestName "media-fixname removes duplicate tags, keeping the first, including ones a fix splits off"
 NewMediaDir "Clip [classic comedy classic romcom 720p].mp4"
-RunMedia media-fixtags -y "Clip [classic comedy classic romcom 720p].mp4"
+RunMedia media-fixname -y "Clip [classic comedy classic romcom 720p].mp4"
 AssertEqual "0 Clip [classic comedy romance 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags reports a fix sed rejects and still applies the others"
+SetTestName "media-fixname reports a fix sed rejects and still applies the others"
 AssertSubstring "Ignoring tag fix that sed rejects: [bad(]='x'" "$OUT"
 
-SetTestName "media-fixtags finds tagged files on a full scan (no file names given)"
+SetTestName "media-fixname finds tagged files on a full scan (no file names given)"
 # Tag brackets are glob syntax; with nullglob on, a word-split file list used to drop them
 NewMediaDir "One [scifi 720p].mp4" "Two [sf 1080p].mp4"
-RunMedia media-fixtags -y
+RunMedia media-fixname -y
 AssertEqual $'0 One [sci.fi 720p].mp4\nTwo [sci.fi 1080p].mp4' "$RC $(ls)"
 
-SetTestName "media-fixtags won't overwrite another file that already has the new name"
+SetTestName "media-fixname won't overwrite another file that already has the new name"
 NewMediaDir "One [scifi 720p].mp4" "One [sci.fi 720p].mp4"
 echo "keep me" > "One [sci.fi 720p].mp4"
-RunMedia media-fixtags -y
+RunMedia media-fixname -y
 AssertEqual $'One [sci.fi 720p].mp4\nOne [scifi 720p].mp4|keep me' "$(ls)|$(cat "One [sci.fi 720p].mp4")"
 
-SetTestName "media-fixtags reports the file it didn't rename"
+SetTestName "media-fixname reports the file it didn't rename"
 AssertSubstring "Not renamed, because another file already has the new name (duplicate?): One [scifi 720p].mp4" "$OUT"
 
-SetTestName "media-fixtags leaves files that aren't media (DRB_MEDIA_EXTS) alone"
+SetTestName "media-fixname leaves files that aren't media (DRB_MEDIA_EXTS) alone"
 NewMediaDir "One [scifi 720p].mp4" "Notes [scifi 720p].txt" "swapfile.sys"
-RunMedia media-fixtags -y
+RunMedia media-fixname -y
 AssertEqual $'0 Notes [scifi 720p].txt\nOne [sci.fi 720p].mp4\nswapfile.sys' "$RC $(ls)"
 
-SetTestName "media-fixtags works on extensions added to DRB_MEDIA_EXTS, in any case (and lower-cases them)"
+SetTestName "media-fixname works on extensions added to DRB_MEDIA_EXTS, in any case (and lower-cases them)"
 NewMediaDir "One [scifi 720p].MKV"
-DRB_MEDIA_EXTS="mp4 .mkv" RunMedia media-fixtags -y
+DRB_MEDIA_EXTS="mp4 .mkv" RunMedia media-fixname -y
 AssertEqual "0 One [sci.fi 720p].mkv" "$RC $(ls)"
 
 AUTOTAGS_FILE="$DRB_DATA/media-fixtags-autotags.shdata"
@@ -316,40 +324,40 @@ cat > "$AUTOTAGS_FILE" <<'EOF2'
 )
 EOF2
 
-SetTestName "media-fixtags adds autotags whatever the case, and the tag fixes apply to them"
+SetTestName "media-fixname adds autotags whatever the case, and the tag fixes apply to them"
 NewMediaDir "STAR TREK Marathon [classic 720p].mp4"
-RunMedia media-fixtags -y "STAR TREK Marathon [classic 720p].mp4"
-AssertEqual "0 STAR TREK Marathon [classic sci.fi 720p].mp4" "$RC $(ls)"
+RunMedia media-fixname -y "STAR TREK Marathon [classic 720p].mp4"
+AssertEqual "0 Star Trek Marathon [classic sci.fi 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags doesn't duplicate a tag the file already has, and keeps the resolution last"
+SetTestName "media-fixname doesn't duplicate a tag the file already has, and keeps the resolution last"
 NewMediaDir "Startrek Live [sci.fi 720p].mp4"
-RunMedia media-fixtags -y "Startrek Live [sci.fi 720p].mp4"
+RunMedia media-fixname -y "Startrek Live [sci.fi 720p].mp4"
 AssertEqual "0 Startrek Live [sci.fi concert 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags autotag patterns are regexes (\\b stops 'live' matching inside 'Delivery')"
+SetTestName "media-fixname autotag patterns are regexes (\\b stops 'live' matching inside 'Delivery')"
 NewMediaDir "Delivery Day [720p].mp4"
-RunMedia media-fixtags -y "Delivery Day [720p].mp4"
+RunMedia media-fixname -y "Delivery Day [720p].mp4"
 AssertEqual "0 Delivery Day [720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags adds autotags to a file whose only tag is the resolution"
+SetTestName "media-fixname adds autotags to a file whose only tag is the resolution"
 NewMediaDir "Live at Home [1080p].mp4"
-RunMedia media-fixtags -y "Live at Home [1080p].mp4"
+RunMedia media-fixname -y "Live at Home [1080p].mp4"
 AssertEqual "0 Live at Home [concert 1080p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtags reports an autotag that isn't a valid regex"
+SetTestName "media-fixname reports an autotag that isn't a valid regex"
 AssertSubstring "Ignoring autotag that isn't a valid regex: [bad(]='x'" "$OUT"
 
-SetTestName "media-fixtags doesn't log an error for valid autotags"
+SetTestName "media-fixname doesn't log an error for valid autotags"
 AssertEqual 0 "$(grep -c 'ERROR:' <<< "$OUT")"
 
-SetTestName "media-fixtags creates the default autotags file when it's missing, same as the installer's"
+SetTestName "media-fixname creates the default autotags file when it's missing, same as the installer's"
 rm "$AUTOTAGS_FILE"
 NewMediaDir "Movie [classic 480p].mp4"
-RunMedia media-fixtags -y "Movie [classic 480p].mp4"
+RunMedia media-fixname -y "Movie [classic 480p].mp4"
 AssertEqual "$(cat "$TMP/autotags.bak")" "$(cat "$AUTOTAGS_FILE" 2>&1)"
 cp "$TMP/tagfixes.bak" "$TAGFIXES_FILE"
 
-# ---------- media-fixtitle: NormalizeTitle() ----------
+# ---------- media-fixname: NormalizeTitle() ----------
 
 SetTestName "NormalizeTitle capitalizes words and keeps filler words lowercase"
 AssertEqual "The Lord of the Rings [fav 1080p].mp4" "$(NormalizeTitle "the lord of the rings [fav 1080p].mp4")"
@@ -385,82 +393,61 @@ SetTestName "NormalizeTitle ignores the comment lines in the word lists"
 # Every word here is in the abbreviation or filler file's comment line
 AssertEqual "Set All Other Words That Should Appear Media Titles [t 720p].mp4" "$(NormalizeTitle "set all other words that should appear media titles [t 720p].mp4")"
 
-# ---------- media-fixtitle: whole script ----------
+# ---------- media-fixname: whole script ----------
 
-SetTestName "media-fixtitle renames a file that needs it and leaves a correct one alone"
+SetTestName "media-fixname renames a file that needs it and leaves a correct one alone"
 NewMediaDir "the lord of the rings [fav 1080p].mp4" "Already Fine [x 720p].mp4"
-RunMedia media-fixtitle "the lord of the rings [fav 1080p].mp4" "Already Fine [x 720p].mp4"
+RunMedia media-fixname "the lord of the rings [fav 1080p].mp4" "Already Fine [x 720p].mp4"
 AssertEqual $'Already Fine [x 720p].mp4\nThe Lord of the Rings [fav 1080p].mp4' "$(ls)"
 
-SetTestName "media-fixtitle exits 0 when every file succeeds"
+SetTestName "media-fixname exits 0 when every file succeeds"
 AssertEqual 0 "$RC"
 
-SetTestName "media-fixtitle doesn't count a successful rename as a failure"
+SetTestName "media-fixname doesn't count a successful rename as a failure"
 AssertSubstring "Files failed: 0" "$OUT"
 
-SetTestName "media-fixtitle deletes backup (~) and partial (.part) files and keeps the rest"
+SetTestName "media-fixname deletes backup (~) and partial (.part) files and keeps the rest"
 # No input means the deletion prompt takes its default: yes
 NewMediaDir "Keeper [x 720p].mp4" "Keeper [x 720p].mp4~" "Download [x 720p].mp4.part"
-RunMedia media-fixtitle "Keeper [x 720p].mp4" "Keeper [x 720p].mp4~" "Download [x 720p].mp4.part"
+RunMedia media-fixname "Keeper [x 720p].mp4" "Keeper [x 720p].mp4~" "Download [x 720p].mp4.part"
 AssertEqual "0 Keeper [x 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtitle counts the deletions"
+SetTestName "media-fixname counts the deletions"
 AssertSubstring "Files deleted: 2" "$OUT"
 
-SetTestName "media-fixtitle ignores a deletion pattern that would match every file"
+SetTestName "media-fixname ignores a deletion pattern that would match every file"
 cp "$DRB_DATA/media-fixtitle-delete.shdata" "$TMP/delete.bak"
 echo "()" > "$DRB_DATA/media-fixtitle-delete.shdata"
 NewMediaDir "Keeper [x 720p].mp4"
-RunMedia media-fixtitle "Keeper [x 720p].mp4"
+RunMedia media-fixname "Keeper [x 720p].mp4"
 AssertEqual "0 Keeper [x 720p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtitle warns about the ignored pattern"
+SetTestName "media-fixname warns about the ignored pattern"
 AssertSubstring "Ignoring deletion pattern that would match every file: ()" "$OUT"
 cp "$TMP/delete.bak" "$DRB_DATA/media-fixtitle-delete.shdata"
 
-SetTestName "media-fixtitle finds tagged files on a full scan (no file names given)"
+SetTestName "media-fixname finds tagged files on a full scan (no file names given)"
 NewMediaDir "the lord of the rings [fav 1080p].mp4"
-RunMedia media-fixtitle
+RunMedia media-fixname
 AssertEqual "0 The Lord of the Rings [fav 1080p].mp4" "$RC $(ls)"
 
-SetTestName "media-fixtitle and media-fixtags silently ignore the obsolete -fl"
-NewMediaDir "the lord of the rings [fav 1080p].mp4"
-RunMedia media-fixtitle -fl
-out1="$RC $OUT"
-RunMedia media-fixtags -fl -y
-AssertEqual "0|0|The Lord of the Rings [fav 1080p].mp4" "${out1%% *}|$RC|$(ls)"
-
-SetTestName "media-fixtitle rejects -fs as an obsolete parameter"
-RunMedia media-fixtitle -fs
-AssertEqual "1|Obsolete parameter: -fs" "$RC|$(grep -o 'Obsolete parameter: -fs' <<< "$OUT")"
-
-SetTestName "media-fixtags rejects -fs as an obsolete parameter"
-RunMedia media-fixtags -fs -y
-AssertEqual "1|Obsolete parameter: -fs" "$RC|$(grep -o 'Obsolete parameter: -fs' <<< "$OUT")"
-
-SetTestName "media-fixtitle and media-fixtags leave no marker files behind"
-NewMediaDir "the lord of the rings [fav 1080p].mp4"
-RunMedia media-fixtitle
-RunMedia media-fixtags -y
-AssertEqual "The Lord of the Rings [fav 1080p].mp4" "$(ls -A)"
-
-SetTestName "media-fixtitle won't overwrite another file that already has the new name"
+SetTestName "media-fixname won't overwrite another file that already has the new name"
 NewMediaDir "the movie [x 720p].mp4" "The Movie [x 720p].mp4"
 echo "keep me" > "The Movie [x 720p].mp4"
-RunMedia media-fixtitle
+RunMedia media-fixname
 AssertEqual $'1 The Movie [x 720p].mp4\nthe movie [x 720p].mp4|keep me' "$RC $(LC_ALL=C ls)|$(cat "The Movie [x 720p].mp4")"
 
-SetTestName "media-fixtitle reports the file it didn't rename"
+SetTestName "media-fixname reports the file it didn't rename"
 AssertSubstring "Not renamed, because another file already has the new name (duplicate?): the movie [x 720p].mp4" "$OUT"
 
-SetTestName "media-fixtitle leaves files that aren't media (DRB_MEDIA_EXTS) alone"
+SetTestName "media-fixname leaves files that aren't media (DRB_MEDIA_EXTS) alone"
 NewMediaDir "the lord of the rings [fav 1080p].mp4" "Read me [x 720p].txt" "Swapfile.sys"
-RunMedia media-fixtitle
+RunMedia media-fixname
 AssertEqual $'0 Read me [x 720p].txt\nSwapfile.sys\nThe Lord of the Rings [fav 1080p].mp4' "$RC $(ls)"
 
-SetTestName "media-fixtitle simulation (-s) doesn't rename"
+SetTestName "media-fixname simulation (-s) doesn't rename"
 NewMediaDir "the lord of the rings [fav 1080p].mp4"
-RunMedia media-fixtitle -s "the lord of the rings [fav 1080p].mp4"
+RunMedia media-fixname -s "the lord of the rings [fav 1080p].mp4"
 AssertEqual "the lord of the rings [fav 1080p].mp4" "$(ls)"
 
 # ---------- videoinfo, videocomp, media-merge, process-media ----------
@@ -493,6 +480,12 @@ RunCmd() {
   RC=$?
 }
 NewArchive() { ARCHIVE="$(mktemp -d -p "$TMP")"; }
+
+SetTestName "The tests can't reach the real media library"
+NewArchive
+RunCmd "" bash -c 'source "$DRB_LIB/drbash.sh"; echo "repo=$(ConfigGet_MEDIA_REPO)"'
+if [[ "$OUT" != *"repo=$ARCHIVE"* ]]; then echo "The media repository is not the test archive. Stopping: $OUT"; exit 1; fi
+AssertSubstring "repo=$ARCHIVE" "$OUT"
 
 SetTestName "videoinfo shows the properties of a file"
 NewMediaDir "a.mp4"
@@ -571,17 +564,17 @@ AssertEqual "z.mp4|a.mp4 c.mp4|old new" "$(ls)|$(ls "$ARCHIVE" | paste -sd' ')|$
 
 SetTestName "process-media runs the whole chain"
 NewMediaDir "the movie [favorite 720p].mp4"; NewArchive
-RunCmd "yyy" process-media
+RunCmd "yy" process-media
 AssertEqual "0||The Movie [fav 720p].mp4|chown chmodt" "$RC|$(ls)|$(ls "$ARCHIVE")|$(paste -sd' ' "$TMP/calls")"
 
 for flag in -s -vv; do
   SetTestName "process-media $flag changes nothing: no chown, chmod, rename or merge"
   NewMediaDir "the movie [favorite 720p].mp4"; NewArchive
   RunCmd "yyyy" process-media $flag
-  AssertEqual "0|the movie [favorite 720p].mp4|||2" "$RC|$(ls)|$(ls "$ARCHIVE")|$(cat "$TMP/calls")|$(grep -c '^Rename: ' <<< "$OUT")"
+  AssertEqual "0|the movie [favorite 720p].mp4|||1" "$RC|$(ls)|$(ls "$ARCHIVE")|$(cat "$TMP/calls")|$(grep -c '^Rename: ' <<< "$OUT")"
 done
 
-SetTestName "process-media -y and -r go to media-fixtags only"
+SetTestName "process-media -y renames without asking"
 NewMediaDir "Movie [favorite 720p].mp4"; NewArchive
 RunCmd "y" process-media -y
 AssertEqual "0|Movie [fav 720p].mp4" "$RC|$(ls "$ARCHIVE")"
@@ -591,43 +584,41 @@ NewArchive; touch "$ARCHIVE/A Movie [fav 720p].mp4"
 RunCmd "" findvideo -I -v movie
 AssertEqual "1|0" "$(grep -c '> .*find\|Verbose' <<< "$OUT" | sed 's/^[1-9][0-9]*$/1/')|$(grep -c 'Invalid parameter' <<< "$OUT")"
 
-# ---------- media-fixtitle and media-fixtags: prompts and odd names ----------
+# ---------- media-fixname: prompts and odd names ----------
 
-SetTestName "media-fixtitle keeps the file for N, as for n, at the delete prompt"
+SetTestName "media-fixname keeps the file for N, as for n, at the delete prompt"
 NewMediaDir "Download [x 720p].mp4.part"; NewArchive
-RunCmd "N" media-fixtitle
+RunCmd "N" media-fixname
 r1="$(ls)"
-RunCmd "n" media-fixtitle
+RunCmd "n" media-fixname
 AssertEqual "Download [x 720p].mp4.part|Download [x 720p].mp4.part" "$r1|$(ls)"
 
-SetTestName "media-fixtitle stops deleting at Q"
+SetTestName "media-fixname stops deleting at Q"
 NewMediaDir "One.part" "Two.part"
-RunCmd "Q" media-fixtitle
+RunCmd "Q" media-fixname
 AssertEqual "One.part Two.part" "$(ls | paste -sd' ')"
 
-SetTestName "media-fixtitle -s doesn't delete, ask, or count anything"
+SetTestName "media-fixname -s doesn't delete, ask, or count anything"
 NewMediaDir "One.part" "the movie.mp4"
-RunCmd "yyy" media-fixtitle -s
+RunCmd "yyy" media-fixname -s
 AssertEqual "One.part the movie.mp4|0|1|1" "$(ls | paste -sd' ')|$(grep -c 'Y/n\|YES/No' <<< "$OUT")|$(grep -c 'Files renamed: 0' <<< "$OUT")|$(grep -c 'Files deleted: 0' <<< "$OUT")"
 
-SetTestName "media-fixtitle and media-fixtags reject -q"
+SetTestName "media-fixname reject -q"
 NewMediaDir "One.part" "the movie.mp4"
-RunCmd "" media-fixtitle -q; r1=$RC
-RunCmd "" media-fixtags -q
-AssertEqual "1|1|One.part the movie.mp4" "$r1|$RC|$(ls | paste -sd' ')"
+RunCmd "" media-fixname -q
+AssertEqual "1|One.part the movie.mp4" "$RC|$(ls | paste -sd' ')"
 
-SetTestName "media-fixtitle renames to the edited name, and a cancelled edit changes nothing"
-NewMediaDir "the movie.mp4"
-RunCmd $'eMy Name\n' media-fixtitle
+SetTestName "media-fixname renames to the edited name, and a cancelled edit changes nothing"
+NewMediaDir "the movie [720p].mp4"
+RunCmd $'eMy Name\n' media-fixname
 r1="$RC|$(ls)"
-NewMediaDir "the movie.mp4"
-RunCmd $'e\n' media-fixtitle
-AssertEqual "0|My Name.mp4|0|the movie.mp4" "$r1|$RC|$(ls)"
+NewMediaDir "the movie [720p].mp4"
+RunCmd $'e\n' media-fixname
+AssertEqual "0|My Name.mp4|0|the movie [720p].mp4" "$r1|$RC|$(ls)"
 
-SetTestName "media-fixtitle and media-fixtags: -vv changes nothing, as -s"
+SetTestName "media-fixname: -vv changes nothing, as -s"
 NewMediaDir "the movie [favorite 720p].mp4"
-RunCmd "yyy" media-fixtitle -vv
-RunCmd "yyy" media-fixtags -vv
+RunCmd "yyy" media-fixname -vv
 AssertEqual "the movie [favorite 720p].mp4" "$(ls)"
 
 SetTestName "NormalizeTitle: an upper-case extension on a name without tags"
@@ -639,32 +630,82 @@ AssertEqual "What Now? [x 720p].mp4|Star * Wars.mp4" "$(NormalizeTitle "what now
 SetTestName "NormalizeTitle still rejects extra square brackets"
 AssertEqual "" "$(NormalizeTitle "bad [a] [b 720p].mp4")"
 
-SetTestName "media-fixtags -r replaces the resolution wherever it is, and puts it last"
+SetTestName "media-fixname -r replaces the resolution wherever it is, and puts it last"
 cat > "$STUBS/exiftool" <<'EOF3'
 #!/bin/bash
 printf '%s\n' "Image Height                    : 720" "Image Width                     : 1280"
 EOF3
 chmod +x "$STUBS/exiftool"
 NewMediaDir "A [1080p classic].mp4" "B [classic 1080p].mp4" "C [4k].mp4"
-RunCmd "" media-fixtags -r -y
+RunCmd "" media-fixname -r -y
 AssertEqual "0|A [classic 720p].mp4,B [classic 720p].mp4,C [720p].mp4" "$RC|$(ls | paste -sd,)"
 
-SetTestName "media-fixtags: a tag like 4kids is not a resolution"
+SetTestName "media-fixname: a tag like 4kids is not a resolution"
 NewMediaDir "B [4kids].mp4"
-RunCmd "" media-fixtags -y
+RunCmd "" media-fixname -y
 r1="$(ls)"
-RunCmd "" media-fixtags -r -y
+RunCmd "" media-fixname -r -y
 AssertEqual "B [4kids 720p].mp4|B [4kids 720p].mp4" "$r1|$(ls)"
 
-SetTestName "media-fixtags works on a title with ?"
+SetTestName "media-fixname works on a title with ?"
 NewMediaDir "What Now? [favorite 720p].mp4"
-RunCmd "" media-fixtags -y
+RunCmd "" media-fixname -y
 AssertEqual "0|What Now? [fav 720p].mp4" "$RC|$(ls)"
 
-SetTestName "media-fixtags exits 1 if a file failed"
+SetTestName "media-fixname exits 1 if a file failed"
 NewMediaDir "Bad [a] [b 720p].mp4"
-RunCmd "" media-fixtags -y
-AssertEqual "1|1" "$RC|$(grep -c 'Error Files:' <<< "$OUT")"
+RunCmd "" media-fixname -y
+AssertEqual "1|1" "$RC|$(grep -c 'Processing failed for: Bad' <<< "$OUT")"
+
+SetTestName "media-fixname fixes the title and the tags with one question"
+NewMediaDir "the movie [favorite 720p].mp4"
+RunCmd "yn" media-fixname      # The n would answer a second question
+AssertEqual "0|The Movie [fav 720p].mp4|1" "$RC|$(ls)|$(grep -c '^Rename: ' <<< "$OUT")"
+
+SetTestName "media-fixname: N keeps the whole name, and isn't a failure"
+NewMediaDir "the movie [favorite 720p].mp4"
+RunCmd "N" media-fixname
+AssertEqual "0|the movie [favorite 720p].mp4" "$RC|$(ls)"
+
+SetTestName "media-fixname: All asks once for all files"
+NewMediaDir "one a [720p].mp4" "one b [720p].mp4"
+RunCmd "ann" media-fixname     # An n would answer a second question
+AssertEqual "0|One a [720p].mp4 One B [720p].mp4" "$RC|$(ls | paste -sd' ')"
+
+SetTestName "media-fixname: Quit exits 2, and renames and deletes nothing more"
+NewMediaDir "the movie [720p].mp4" "One.part"
+RunCmd "qyy" media-fixname
+AssertEqual "2|One.part the movie [720p].mp4" "$RC|$(LC_ALL=C ls | paste -sd' ')"
+
+SetTestName "media-fixname: if the tags fail, the title stays too, and the other files go on"
+printf '#!/bin/bash\nexit 1\n' > "$TMP/exiftool.bad"; cp "$STUBS/exiftool" "$TMP/exiftool.good"
+cp "$TMP/exiftool.bad" "$STUBS/exiftool"
+NewMediaDir "the movie [favorite].mp4" "zed film [favorite 720p].mp4"
+RunCmd "" media-fixname -y
+cp "$TMP/exiftool.good" "$STUBS/exiftool"
+AssertEqual "1|the movie [favorite].mp4 Zed Film [fav 720p].mp4|1" "$RC|$(ls | paste -sd' ')|$(grep -c 'Processing failed for: the movie' <<< "$OUT")"
+
+SetTestName "media-fixname renames nothing if the tag fixes file is malformed"
+cp "$TAGFIXES_FILE" "$TMP/tagfixes.ok"; echo "([oops]='x'" > "$TAGFIXES_FILE"
+NewMediaDir "the movie [favorite 720p].mp4"
+RunCmd "" media-fixname -y
+cp "$TMP/tagfixes.ok" "$TAGFIXES_FILE"
+AssertEqual "1|the movie [favorite 720p].mp4" "$RC|$(ls)"
+
+SetTestName "media-fixname works on a file in another directory, and leaves the directory name alone"
+NewMediaDir; mkdir "my_dir [x]" ; touch "my_dir [x]/the movie [favorite 720p].mp4"
+RunCmd "" media-fixname -y "$MEDIA/my_dir [x]/the movie [favorite 720p].mp4"
+AssertEqual "0|my_dir [x]|The Movie [fav 720p].mp4" "$RC|$(ls)|$(ls "my_dir [x]")"
+
+SetTestName "media-fixname reports a file that doesn't exist"
+RunCmd "" media-fixname -y "typo.mp4"
+AssertEqual "1|1" "$RC|$(grep -c 'File does not exist: typo.mp4' <<< "$OUT")"
+
+SetTestName "findvideo n fixes only the chosen results"
+NewArchive; NewMediaDir "untouched movie [720p].mp4"
+touch "$ARCHIVE/the movie [favorite 720p].mp4" "$ARCHIVE/the other movie [favorite 720p].mp4"
+RunCmd $'s movie\nn 0\nyq\n' findvideo
+AssertEqual "The Movie [fav 720p].mp4|the other movie [favorite 720p].mp4|untouched movie [720p].mp4" "$(LC_ALL=C ls "$ARCHIVE" | paste -sd'|')|$(ls)"
 
 # ---------- drbashctl: word lists ----------
 

@@ -96,22 +96,22 @@ namespace DrMedia.Lib
             set => _config.ConfigSet("MEDIA_PLAYLISTS", value, temporary: true);
         }
 
-        /// <summary>The abbreviations for media-fixtitle. Bash: FILE_ABBR.</summary>
+        /// <summary>The abbreviations for media-fixname. Bash: FILE_ABBR.</summary>
         public string FileAbbr => DataFile("media-fixtitle-abbr.shdata");
 
-        /// <summary>The filler words for media-fixtitle. Bash: FILE_FILLER.</summary>
+        /// <summary>The filler words for media-fixname. Bash: FILE_FILLER.</summary>
         public string FileFiller => DataFile("media-fixtitle-filler.shdata");
 
-        /// <summary>The trim patterns for media-fixtitle. Bash: FILE_PATTERNS.</summary>
+        /// <summary>The trim patterns for media-fixname. Bash: FILE_PATTERNS.</summary>
         public string FilePatterns => DataFile("media-fixtitle-patterns.shdata");
 
-        /// <summary>The deletion patterns for media-fixtitle. Bash: FILE_DELETE.</summary>
+        /// <summary>The deletion patterns for media-fixname. Bash: FILE_DELETE.</summary>
         public string FileDelete => DataFile("media-fixtitle-delete.shdata");
 
-        /// <summary>The tag fixes for media-fixtags. Bash: FILE_TAGS.</summary>
+        /// <summary>The tag fixes for media-fixname. Bash: FILE_TAGS.</summary>
         public string FileTags => DataFile("media-fixtags-tagfixes.shdata");
 
-        /// <summary>The automatic tags for media-fixtags. Bash: FILE_AUTOTAGS.</summary>
+        /// <summary>The automatic tags for media-fixname. Bash: FILE_AUTOTAGS.</summary>
         public string FileAutoTags => DataFile("media-fixtags-autotags.shdata");
 
         /// <summary>

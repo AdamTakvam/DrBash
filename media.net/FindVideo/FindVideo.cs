@@ -86,7 +86,7 @@ namespace DrMedia.FindVideo
         /// <summary>Tells if the user can use sudo. Bash: CanSudo. Tests replace it.</summary>
         internal Func<bool> CanSudo { get; set; } = General.CanSudo;
 
-        /// <summary>Tells if a command can be run (trashcan, trash, media-fixtitle). Bash: CanRun. Tests replace it.</summary>
+        /// <summary>Tells if a command can be run (trashcan, trash, media-fixname). Bash: CanRun. Tests replace it.</summary>
         internal Func<string, bool> CanRun { get; set; }
 
         /// <summary>The playlist functions (tests set their options).</summary>
@@ -238,7 +238,7 @@ namespace DrMedia.FindVideo
                 "  \t\tPlaylist creation will fail if you haven't already configured at least one drive mapping.\n" +
                 "  \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE using the specified drive mapping.\n" +
                 "  \tl ?\tGet more help using the playlist feature.\n" +
-                "  \tn\tApply file normalization rules (media-fixtitle) to all files in result set.\n" +
+                "  \tn\tApply file normalization rules (media-fixname) to all files in result set.\n" +
                 "  \tn #...\tApply file normalization rules to the specified files.\n" +
                 "  \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge\n" +
                 "  \to\tShow duplicates only (results with matching runtimes)\n" +
@@ -552,7 +552,7 @@ namespace DrMedia.FindVideo
 
             var indices = new List<string>();
             var filenames = new List<string>();
-            if (action == "e" || action == "o" || action == "p" || action == "d")
+            if (action == "e" || action == "n" || action == "o" || action == "p" || action == "d")
             {
                 // Convenience mode: no indices means all of them.
                 if (args.Count == 0)
@@ -768,16 +768,25 @@ namespace DrMedia.FindVideo
             return 0;
         }
 
-        /// <summary>The n command. Not implemented yet (as in Bash: GetVirtualOutput does not exist). Bash: Normalize.</summary>
+        /// <summary>
+        /// The n command: fixes the names (title and tags) of the files with media-fixname, which asks about each new name.
+        /// Bash: Normalize.
+        /// </summary>
+        /// <param name="victims">The files.</param>
         private void Normalize(IReadOnlyList<string> victims)
         {
-            if (!CanRun("media-fixtitle") || !CanRun("media-fixtags"))
+            if (!CanRun("media-fixname"))
             {
                 _log.LogError("Dr. Bash is not installed correctly. Try uninstalling and reinstalling.");
                 return;
             }
-            _log.LogDebug("Normalize: " + string.Join(", ", victims));
-            _log.LogError("The n command (normalize) is not implemented yet.");
+            // Without files, media-fixname would process the current directory.
+            if (victims.Count == 0)
+            {
+                _log.LogError("There are no results to normalize.");
+                return;
+            }
+            _runner.Run(RunMode.User, "media-fixname", victims.ToArray());
         }
 
         /// <summary>
@@ -913,6 +922,8 @@ namespace DrMedia.FindVideo
                 first = false;
             }
             FlushGroup();
+            if (dupesOnly && colorIndex == 0)
+                _log.Log("No duplicates found.");
         }
 
         /// <summary>Gives the client path of a file, with the mapping in DRB_MEDIA_MAP (PATH=DRIVE_LETTER|UNC|URL). Bash: GetURL.</summary>
@@ -922,8 +933,6 @@ namespace DrMedia.FindVideo
             const string error = "Error: Configured media file mapping cannot resolve media file path";
             string[] driveMap = SplitMapping(_media.Map);
             if (driveMap.Length != 2)
-            if (dupesOnly && colorIndex == 0)
-                _log.Log("No duplicates found.");
                 return error;
 
             var urlMap = new Dictionary<string, string> { [driveMap[0]] = driveMap[1] };

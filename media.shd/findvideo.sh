@@ -90,7 +90,7 @@ DisplayPromptHelp() {
   \t\tPlaylist creation will fail if you haven't already configured at least one drive mapping.
   \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE using the specified drive mapping.
   \tl ?\tGet more help using the playlist feature.
-  \tn\tApply file normalization rules (media-fixtitle) to all files in result set.
+  \tn\tApply file normalization rules (media-fixname) to all files in result set.
   \tn #...\tApply file normalization rules to the specified files.
   \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge
   \to\tShow duplicates only (results with matching runtimes)
@@ -291,7 +291,7 @@ DoCommand() {
   [ -z "$action" ] && return
 
   case "$action" in
-    e | o | p | d)
+    e | n | o | p | d)
       # Convenience mode
       if [[ 0 == "${#result_indices[@]}" ]]; then
         local -i q=$(( ${#videos[@]} - 1 ))
@@ -504,19 +504,25 @@ ResetFilePerms() {
   fi
 }
 
-# Normalize filename
-# Run media-fixtitle and media-fixtags only on the requested files.
-# Then rerun their query (which might not contain the normalized files anymore).
+# Command: n
+# Fixes the names (title and tags) of the files with media-fixname, which asks about each new name.
+# Their search runs again afterwards (it might not contain the normalized files anymore).
+# + $1 = name of indexed array of filenames
 Normalize() {
   [[ -z "$1" ]] && return 99
-  if ! CanRun media-fixtitle || ! CanRun media-fixtags; then
+  if ! CanRun media-fixname; then
     LogError "Dr. Bash is not installed correctly. Try uninstalling and reinstalling."
     return 98
   fi
 
   local -n _victims="$1"      # filenames(string) : array
-  
-  GetVirtualOutput media-fixtitle $(printf "%q " "${_victims[@]}")
+  # Without files, media-fixname would process the current directory
+  (( ${#_victims[@]} )) || { LogError "There are no results to normalize."; return 1; }
+
+  # Not through Run: in debug mode, Run doesn't run anything, but media-fixname knows how to simulate
+  local -a flags=()
+  LogDebugEnabled && flags+=(-s)
+  media-fixname "${flags[@]}" "${_victims[@]}"
 }
 
 # "Secret" admin command: x
@@ -693,13 +699,13 @@ GetFileProps() {
   done < <(printf '%s\0' "${_props[@]}" | sort -z -t'~' -k1,1n)
 
   flush_group
+  (( _dupesonly == 1 && colorIndex == 0 )) && Log "No duplicates found."
 }
 
 # Command: u
 # Prints the client path of a media file, using the mapping in DRB_MEDIA_MAP (PATH=DRIVE_LETTER|UNC|URL).
 GetURL() {
   local mediaFile="$1"
-  (( _dupesonly == 1 && colorIndex == 0 )) && Log "No duplicates found."
   local -a driveMap
   local -A _urlMap
 

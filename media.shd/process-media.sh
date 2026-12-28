@@ -18,9 +18,9 @@ PrintHelp() {
   LogTable "\t-v\tVerbose logging
     \t-vv\tDebug mode (same as -s)
     \t-s\tSimulate: show what would be renamed. Nothing is changed or merged.
-    \t-r\tReevaluate the resolution tags of all files (media-fixtags)
-    \t-y\tDon't ask about tag changes (media-fixtags). Titles, deletions and the merge still ask.
-    \t-*\tAnything else that is valid for both media-fixtitle and media-fixtags."
+    \t-r\tReevaluate the resolution tags of all files
+    \t-y\tDon't ask about the new names. Deletions and the merge still ask.
+    \t-*\tAnything else that is valid for media-fixname."
   Log
   LogHeader "Environment Variables:"
   LogTable "\tDRB_MEDIA_STAGING\tThe directory where new files are kept for processing. Run this script from there: it works on the current directory.
@@ -31,7 +31,7 @@ PrintHelp() {
   Log
 }
 
-declare -a titleFlags=() tagFlags=()
+declare -a nameFlags=()
 declare -i simulate=0
 
 ParseCLI() {
@@ -40,12 +40,9 @@ ParseCLI() {
       -h | \? | --help | --WTF)
         PrintHelp
         exit 0 ;;
-      -y | -r)      # Only media-fixtags knows these
-        tagFlags+=("$p") ;;
       -*)
         [[ "$p" == -s || "$p" == -st ]] && simulate=1
-        titleFlags+=("$p")
-        tagFlags+=("$p") ;;
+        nameFlags+=("$p") ;;
     esac
   done
 }
@@ -53,13 +50,8 @@ ParseCLI() {
 ParseCLI "$@"
 LogDebugEnabled && simulate=1     # -vv, alone or combined with other flags
 
-if ! CanRun media-fixtitle; then
-  LogError "Error: Cannot resolve dependency: media-fixtitle"
-  exit 1
-fi
-
-if ! CanRun media-fixtags; then
-  LogError "Error: Cannot resolve dependency: media-fixtags"
+if ! CanRun media-fixname; then
+  LogError "Error: Cannot resolve dependency: media-fixname"
   exit 1
 fi
 
@@ -99,12 +91,9 @@ if (( ! simulate )); then
   chmodt f u+rw,g+r,o+r
 fi
 
-Log "-------------------- Fix Titles -----------------------"
-# Not through Run: in debug mode, Run doesn't run anything, but these two know how to simulate
-media-fixtitle "${titleFlags[@]}" || exit $?
-
-Log "--------------------- Fix Tags ------------------------"
-media-fixtags "${tagFlags[@]}" || exit $?
+Log "--------------------- Fix Names -----------------------"
+# Not through Run: in debug mode, Run doesn't run anything, but media-fixname knows how to simulate
+media-fixname "${nameFlags[@]}" || exit $?
 
 # TODO: Auto-tagging via keywords in title
 

@@ -70,7 +70,7 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   6. Prompt help: removed the `c` command examples, the `a del` example, and the VALUE/EXPR/MODULE parameter types. The code is correct, not the help.
   7. Help now explains `^` and `$`. `$` is supported: FormatRegex makes a trailing `$` match before ` [tags]`.
 - Not fixed, by decision:
-  2. `n` (normalize) calls `GetVirtualOutput`, which does not exist, and does not run media-fixtags. It is not implemented yet. Port it as not implemented and come back later.
+  2. (Done 2026-12-28.) `n` (normalize) runs media-fixname on the results, in both versions.
   4. The search regex can match directory names, not only file names (`.*` can match `/`). Keep this behavior.
 - Fixed on 2026-12-06 in `lib/input.sh` `EditFilename` (not tested):
   3. `mv` used `$filename`, which was the caller's variable, not its own. It worked only because of Bash dynamic scope; it now uses `$_filename`.
@@ -207,10 +207,6 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - 2026-12-22 (the owner): the help no longer shows `findvideo --version` (both). The version belongs to
   `drbashctl -v|--version` (GetDrBashVersion in lib/config.sh; DRBASH_VERSION in lib/version.sh,
   which config.sh needs sourced first; install.sh sources it by its own path; C#: Config.DrBashVersion).
-- Decided by the owner (2026-12-09), fixed in findvideo.sh and the port:
-  (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
-  (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).
-      Else DRB_MEDIA_REPOSEARCH true or unset: DRB_MEDIA_REPO; if it is unset or does not exist: `Warning: ...` and the
 - 2026-12-28: `o` without duplicates printed nothing, which looked broken: both versions now say "No duplicates found."
   The `o` help now says "Show duplicates only" (the owner: the old text read as the same results in another grouping).
   The port groups `p` and `o` within 2 seconds, findvideo.sh passes 0 (same whole second): leave it (the owner). Finding
@@ -219,6 +215,10 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
       gave the repository. "Unset" means DRB_MEDIA_REPO itself (environment or media-scripts.conf), not ConfigGet: its
       default ~/Videos is not a configured repository (in Bash the default is the literal text, never a folder; in C# it
       is expanded and may exist). The help says "true or unset" and describes the fallback.
+- Decided by the owner (2026-12-09), fixed in findvideo.sh and the port:
+  (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
+  (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).
+      Else DRB_MEDIA_REPOSEARCH true or unset: DRB_MEDIA_REPO; if it is unset or does not exist: `Warning: ...` and the
   (c) "Unsufficient permissions" is now "Insufficient" (both).
   In the port, `-dfoo` (no =) is an invalid-parameter warning; in Bash, `-d*` takes it as the path "-dfoo" (an error).
 
@@ -226,6 +226,17 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - Tests: `media.lib/test.media.sh` ("videoinfo, videocomp, media-merge, process-media" and "prompts and odd names").
 - `-v`, `-vv`, `-q`: every script that sources drbash.sh ignored them since October 2025 (`media-fixtitle -vv` really renamed,
   `trashcan -vv` really deleted): the `=` loader (cli.sh) gives the loaded file `^^^sourced^^^` instead of the script's command line.
+### media-fixname (2026-12-28)
+- The owner: media-fixtitle and media-fixtags are one script again, `media.shd/media-fixname.sh`. For each file, the title and
+  the tags are worked out first; if either fails, the file fails and keeps its name; else one question and one rename. The port
+  (one program instead of two) must do the same. The .shdata files kept their media-fixtitle-/media-fixtags- names.
+- A malformed tagfixes or autotags file stops the run (before, it ran without them: that would be half a name).
+- FILE can have a path (findvideo `n` passes full paths); only the name changes. Exit codes: 1 = files failed, 2 = the user quit.
+- `-y` renames without asking; deletions still ask. process-media passes all its flags on.
+- `RemoveRetiredFiles` (install.sh) removes the old scripts, links and man page from an existing installation.
+- Tests of the media scripts must never see the real library: test.media.sh unsets DRB_MEDIA_* and stops if the repository is
+  not its own folder (on 2026-12-28 a run put five test files in the owner's library; they were removed).
+
   Fixed 2026-12-25 (the owner) in drbash.sh, which now calls `_ParseCLI "$@"` itself; scripts must not call it. A script that uses these
   letters for something else sources `drbash.sh ""` (`drbashctl -v`). Tests: lib/test.logging.sh. They also count
   inside combined flags in every script (`-rvv` simulates; before, `trashcan -rvv` deleted): `_ParseCLI` with `IsSimpleFlagParam` (cli.sh).
@@ -251,6 +262,7 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 
 ### playlist.sh port (`media.net/Lib/Playlist.cs`, class `Playlist`)
 - PLAYLIST_STRICT/TITLE/FILE/WINFILE are properties (the first three start from the environment). Files and maps are
+- (The three entries on media-fixtitle and media-fixtags above are now in media-fixname.)
   collections, not array names. `_GetShareMap` is `GetShareMap`; the smb.conf path is a constructor parameter (tests).
   `RequirePackage` (internal) lets tests skip installing samba. `tabs 4` runs only when the output is a terminal (Bash also
   wrote the codes into files and pipes). The overwrite question uses `Input.ReadChar` (stderr; Bash: stdout).

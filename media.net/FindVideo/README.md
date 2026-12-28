@@ -27,7 +27,7 @@ commands and the output are the same as those of `findvideo`, except for the bug
   the same number of bytes, and the durations are in seconds also for files that are longer than an hour.
 - The line editor has a history (Up and Down) and lets you edit the file name for `e`, but it has no
   vi mode.
-- `n` (normalize) is not implemented yet, as in findvideo.sh.
+- `n` (normalize) fixes the names of the results with media-fixname: title and tags, one question per file.
 
 ## Install
 

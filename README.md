@@ -182,7 +182,7 @@ The logging subsystem. This is kind of the nexus of the whole thing. All roads l
 * Sources: cli.sh
 * What happens when I source it? It will ravage your command line arguments and parse out the ones related to logging. It's self-configuring so that you don't have to worry about it. But maintaining this abstraction does mean you have to do a few things in a very specific way... (see below)
 * What does this file provide? Everything you need to log to the console or to the Systemd journal can be found here. There are four logging levels: Quiet, Normal, Verbose, and Debug. These are set automatically depending on whether the user specified -q, [nothing], -v, or -vv on the command line. There are functions for fancy formatting, colors, and all sorts of fun things. There's even an abstraction for reading user input that was recently added. 
-* So what needs to be done a specific way? Mostly, your Help() function has to be carefully written to maintain the abstraction. Hopefully, by the time you read this, a script template will exist in the root of this repository with a working example of exactly what to do. If it isn't, then have a look at how one of the media scripts does it. media-merge.sh is a good example. If you want to see a very complex example, check out media-fixtitle.sh.
+* So what needs to be done a specific way? Mostly, your Help() function has to be carefully written to maintain the abstraction. Hopefully, by the time you read this, a script template will exist in the root of this repository with a working example of exactly what to do. If it isn't, then have a look at how one of the media scripts does it. media-merge.sh is a good example. If you want to see a very complex example, check out media-fixname.sh.
 
 Essential functions:
 
@@ -250,7 +250,7 @@ The media settings go in `$DRB_DATA/media-scripts.conf`. The installer writes on
 
 * DRB_MEDIA_REPO - This is your main media repository. Default: `~/Videos`
 * DRB_MEDIA_STAGING - Where new media lands before it's processed. Default: `<repo>/Staging`
-* DRB_MEDIA_EXTS - File extensions that should be considered media files. media-fixtitle, media-fixtags and media-merge leave every other file alone (media-fixtitle still deletes files that match its deletion patterns). Case doesn't matter to media-fixtitle and media-fixtags. Default: `mp4 avi`
+* DRB_MEDIA_EXTS - File extensions that should be considered media files. media-fixname and media-merge leave every other file alone (media-fixname still offers to delete files that match its deletion patterns). Case doesn't matter. Default: `mp4 avi`
 * DRB_MEDIA_PLAYLISTS - Where playlists are saved. Default: `~/Videos/Playlists`
 * DRB_MEDIA_MAP - Maps local paths to the paths your client machines use, for playlists.
 * DRB_MEDIA_COMPACT, DRB_MEDIA_REPOSEARCH - Behavior toggles (true/false). Default: `true`
@@ -272,6 +272,8 @@ Every .shdata file is a little Bash script that assigns one variable: a list (`a
 
 * media-scripts.conf - (sourced) An attempt to centralize what config can be centralized among the media scripts. Currently, it's just the collection of DRB_MEDIA_* settings mentioned above.
 * media-fixtags-tagfixes.shdata - (sourced) Declares the associative array `tagfixes`: regular expressions as keys and literal strings as values. Used to correct manual entry errors in media file tags. The installer's version has a one-entry example: `declare -A tagfixes=(` / `  [favorite]='fav'` / `)`.
+The next six are all for media-fixname, which fixes the title and the tags in one go. (It used to be two scripts, media-fixtitle and media-fixtags. The files kept their names.)
+
 * media-fixtags-autotags.shdata - (sourced) Declares the associative array `autotags`, same format as media-fixtags-tagfixes.shdata, but the keys are regular expressions matched against the title (case doesn't matter) and the values are tags. When a key matches, its tag is added to that file's tags, before the tag fixes run. The installer's version is empty: `declare -A autotags=(` / `)`.
 * media-fixtitle-abbr.shdata - (sourced) The list `abbr`, one single-quoted entry per line, of abbreviations or anything else that you want to always be in upper case in media file names. The installer's version has a starter list (HD, DVD, PG-13, etc.).
 * media-fixtitle-delete.shdata - (sourced) The list `delete`: regular expressions that if matched against a filename will indicate that it should be deleted. Examples include stuff like '.crdownload', '.part', etc. The installer's version matches backup files (name ends in `~`) and partial downloads (`.part`). Patterns that would match every file name, like `()` or `.*`, are ignored with a warning.
@@ -288,13 +290,13 @@ cd lib
 DRB_LIB=. ./test.logging.sh
 ```
 
-The media scripts have their own suite, `media.lib/test.media.sh`, which CI also runs. It covers media-fixtags, media-fixtitle, and the media data files the installer creates by running the real scripts against throwaway files. It sets up its own paths, so you can run it from anywhere:
+The media scripts have their own suite, `media.lib/test.media.sh`, which CI also runs. It covers media-fixname, the other media scripts, and the config and data files the installer creates by running the real scripts against throwaway files. It sets up its own paths, so you can run it from anywhere:
 
 ```
 bash media.lib/test.media.sh
 ```
 
-Heads up: media-fixtags will install exiftool if you don't have it.
+Heads up: media-fixname will install exiftool if you don't have it.
 
 The C# code has xUnit tests, which CI also runs. With the .NET 10 SDK:
 

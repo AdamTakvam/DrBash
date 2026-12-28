@@ -47,7 +47,7 @@
                                        drive mapping.
     l ?                                Get more help using the playlist feature.
     n                                  Apply file normalization rules
-                                       (media-fixtitle) to all files in result
+                                       (media-fixname) to all files in result
                                        set.
     n #...                             Apply file normalization rules to the
                                        specified files.

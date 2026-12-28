@@ -841,14 +841,15 @@ namespace DrMedia.FindVideo.Tests
         }
 
         [Fact]
-        public void N_IsNotImplemented()
+        public void N_WithoutResults_DoesNotRunTheScript()
         {
+            // Without files, media-fixname would process the current directory.
             CreateFiles();
             FindVideo program = NewProgram();
             program.CanRun = command => true;
-            Type("n", "q");
+            Type("n 99", "q");
             program.Run(new[] { "-d=" + Root, "zebra" });
-            Assert.Contains("The n command (normalize) is not implemented yet.", _err.ToString(), StringComparison.Ordinal);
+            Assert.Contains("There are no results to normalize.", _err.ToString(), StringComparison.Ordinal);
         }
 
         [Fact]
