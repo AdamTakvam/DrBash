@@ -165,7 +165,7 @@ namespace DrMedia.Lib.Tests
         [Fact]
         public void DataFiles_AreInTheDataDirectory()
         {
-            // Fixed bug: Bash used ${DRB_DATA:-.}, the current directory if DRB_DATA is not set, not the default ~/.DrBash.
+            // Fixed bug: Bash used ${DRB_DATA:-.}, the current directory if DRB_DATA is not set, not the default ~/.config/DrBash.
             var (_, media) = Load();
             Assert.Equal(DataPath("media-fixtitle-abbr.shdata"), media.FileAbbr);
             Assert.Equal(DataPath("media-fixtitle-filler.shdata"), media.FileFiller);

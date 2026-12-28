@@ -5,12 +5,12 @@
 # Developer machines are assumed to be single-user systems with sudo.
 # A developer has the media module's code, so it is always installed, with the media repository ~/Videos (change it in
 # $DRB_DATA/media-scripts.conf, or give it with -a=REPO). Everything the installation writes goes to the screen and to
-# install.log. With -a, there are no questions: Visual Studio Code is installed, and ~/.bashrc gets the ~/.bashrc.d loop.
+# install.log. With -a, there are no questions: Visual Studio Code is installed, and ~/.bashrc gets the lines that read the settings.
 
 repo="$(dirname "$(realpath "$0")")"
 cd "$repo" || exit 1
 
-# ParseAutoOption, SetInstallVariables, InstallGlobalConfig, InstallMediaConfig, InstallManpages, ShowSalutation
+# ParseAutoOption, SetInstallVariables, MoveOldConfig, InstallGlobalConfig, InstallMediaConfig, InstallManpages, ShowSalutation
 source "$repo/install.sh"
 
 Help() {
@@ -21,15 +21,15 @@ Help() {
   echo
   echo -e "\t-a, --auto, -q, --quiet [=REPO]"
   echo -e "\t\tFully automated installation: no questions. REPO is your media repository (default: ~/Videos)."
-  echo -e "\t\tVisual Studio Code is installed, and we add the lines to your ~/.bashrc that read ~/.bashrc.d."
+  echo -e "\t\tVisual Studio Code is installed, and we add the lines to your ~/.bashrc that read your settings."
   echo -e "\t-h\tDisplay this help text."
   echo
   echo "Dr. Bash runs from this repository: /usr/local/DrBash links to it."
   echo "The installer makes /usr/local and /usr/local/bin writable for the drbash group, installs the .NET 10 SDK if"
   echo "necessary, builds the .NET programs, and links the scripts and programs in /usr/local/bin. The media module is"
-  echo "always installed, with the media repository ~/Videos: change it in ~/.DrBash/media-scripts.conf. It also offers"
-  echo "to install Visual Studio Code, and to add the lines to your ~/.bashrc that read ~/.bashrc.d (the Dr. Bash"
-  echo "environment variables are in ~/.bashrc.d/drbash.sh). Everything goes to the screen and to install.log in the"
+  echo "always installed, with the media repository ~/Videos: change it in ~/.config/DrBash/media-scripts.conf. It also"
+  echo "offers to install Visual Studio Code, and to add the lines to your ~/.bashrc that read the .conf files in"
+  echo "~/.config/DrBash (settings and environment variables). Everything goes to the screen and to install.log in the"
   echo "repository."
   echo
   echo "To uninstall: ./install -u"
@@ -103,9 +103,12 @@ DoInstallDev() {
   SetupDeveloperAccess
 
   Step "Configuration files in $DRB_DATA (existing files stay as they are)"
+  MoveOldConfig || exit 1
   mkdir -p "$DRB_DATA"
   InstallGlobalConfig
   InstallMediaConfig
+  RemoveOldStartupFile
+  RemoveRetiredFiles
 
   Step "The .NET 10 SDK"
   dotnet/dotnet-apt.sh sdk || exit 1

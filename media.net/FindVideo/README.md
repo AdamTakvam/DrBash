@@ -41,7 +41,7 @@ the media module:
   `mkbinlink` then links `findvideo.net` in `$DRB_BIN`, with the name of the link in `media.net`.
 - `install-dev.sh` (for developers) compiles it in the repository, and links it in the same way.
 
-The program uses the Dr. Bash settings: `~/.DrBash/global.conf` and `~/.DrBash/media-scripts.conf`
+The program uses the Dr. Bash settings: `~/.config/DrBash/global.conf` and `~/.config/DrBash/media-scripts.conf`
 (DRB_MEDIA_REPO, DRB_MEDIA_REPOSEARCH, DRB_MEDIA_COMPACT, DRB_MEDIA_MAP and the others).
 
 ## Build and test

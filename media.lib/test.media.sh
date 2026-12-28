@@ -27,7 +27,7 @@ export DRB_MEDIA_LIB="$REPO/media.lib" DRB_MEDIA_NET="$REPO/media.net" DRB_MEDIA
 mkdir -p "$DRB_MEDIA_REPO"
 
 # Load the installer's functions without running the installer
-eval "$(sed -n '/^WriteMediaList()/,/^}/p;/^InstallMediaConfig()/,/^}/p' "$REPO/install.sh")"
+eval "$(sed -n '/^WriteMediaList()/,/^}/p;/^InstallMediaConfig()/,/^}/p;/^MoveOldConfig()/,/^}/p;/^WarnOldDataExport()/,/^}/p;/^SetConfigDefault()/,/^}/p;/^InstallGlobalConfig()/,/^}/p;/^RemoveRetiredFiles()/,/^}/p;/^RemoveOldStartupFile()/,/^}/p;/^declare -r BASHRC_/p;/^declare -ra BASHRC_LOOP=(/,/^)/p' "$REPO/install.sh")"
 
 TAGFIXES_FILE="$DRB_DATA/media-fixtags-tagfixes.shdata"
 
@@ -51,6 +51,89 @@ NormalizeTitle() {
   bash -c 'source "$1"; ReadConfig; SplitMediaName "$2" title tags ext && JoinName "$(NormalizeTitle "$title")" "$tags" "$ext"' \
     _ "$REPO/media.shd/media-fixname.sh" "$1" 2>/dev/null
 }
+
+# ---------- Installer: moving ~/.DrBash to ~/.config/DrBash ----------
+
+# Runs MoveOldConfig with a throwaway home folder ($1). Output in $OUT, return code in $RC.
+RunMoveOldConfig() {
+  OUT="$(HOME="$1"; DRB_DATA="$1/.config/DrBash"; MoveOldConfig 2>&1)"
+  RC=$?
+}
+
+SetTestName "Installer moves ~/.DrBash to ~/.config/DrBash, and creates ~/.config"
+home="$(mktemp -d -p "$TMP")"; mkdir "$home/.DrBash"; echo "mine" > "$home/.DrBash/global.conf"
+RunMoveOldConfig "$home"
+AssertEqual "0|mine|gone" "$RC|$(cat "$home/.config/DrBash/global.conf")|$([[ -e "$home/.DrBash" ]] || echo gone)"
+
+SetTestName "Installer leaves both folders alone if ~/.config/DrBash is already there, and says so"
+mkdir "$home/.DrBash"; echo "old" > "$home/.DrBash/global.conf"
+RunMoveOldConfig "$home"
+AssertEqual "0|mine|old|1" "$RC|$(cat "$home/.config/DrBash/global.conf")|$(cat "$home/.DrBash/global.conf")|$(grep -c 'not used' <<< "$OUT")"
+
+SetTestName "Installer without an old ~/.DrBash only creates ~/.config"
+home="$(mktemp -d -p "$TMP")"
+RunMoveOldConfig "$home"
+AssertEqual "0||.config" "$RC|$OUT|$(ls -A "$home")"
+
+SetTestName "Installer warns about a ~/.bashrc that sets DRB_DATA to ~/.DrBash, but not about a comment or the new folder"
+echo 'export DRB_DATA="$HOME/.DrBash"  # ***' > "$home/.bashrc"
+old="$(HOME="$home"; WarnOldDataExport | grep -c 'DRB_DATA')"
+printf '%s\n' '#export DRB_DATA="$HOME/.DrBash"' 'export DRB_DATA="$HOME/.config/DrBash"' > "$home/.bashrc"
+AssertEqual "1|" "$old|$(HOME="$home"; WarnOldDataExport)"
+
+# ---------- Installer: the environment variables are in the .conf files ----------
+
+# Runs the installer's config functions with a throwaway home folder ($1) and edition ($2)
+RunInstallConfig() {
+  ( HOME="$1"; DRB_DATA="$1/.config/DrBash"; edition="$2"; DRB_MEDIA_REPO="/my/films"
+    mkdir -p "$DRB_DATA"
+    InstallGlobalConfig
+    [[ "$2" == Full ]] && InstallMediaConfig ) 2>&1
+}
+# Starts a shell with the lines for ~/.bashrc and prints the variables ($2...) it exports
+ShellVars() {
+  local home="$1"; shift
+  printf '%s\n' "${BASHRC_LOOP[@]}" > "$home/.bashrc"
+  env -i HOME="$home" PATH="$PATH" bash -c 'source ~/.bashrc; printenv "$@"' _ "$@" | paste -sd'|'
+}
+declare -a allVars=(DRB_EDITION DRB_DATA DRB_BIN DRB_SRC DRB_SRC_NET DRB_LIB DRB_ENV)
+
+SetTestName "A new shell gets every variable from global.conf and media-scripts.conf"
+home="$(mktemp -d -p "$TMP")"; RunInstallConfig "$home" Full
+full="Full|$home/.config/DrBash|/usr/local/bin|/usr/local/DrBash|/usr/local/DrBash/dotnet|/usr/local/DrBash/lib|/usr/local/DrBash/env"
+AssertEqual "$full|/usr/local/DrBash/media.lib|/usr/local/DrBash/media.net|/my/films|/my/films/Staging" \
+  "$(ShellVars "$home" "${allVars[@]}" DRB_MEDIA_LIB DRB_MEDIA_NET DRB_MEDIA_REPO DRB_MEDIA_STAGING)"
+
+SetTestName "Installing again changes nothing in the .conf files"
+before="$(cat "$home/.config/DrBash/"*.conf)"; RunInstallConfig "$home" Full
+AssertEqual "$before" "$(cat "$home/.config/DrBash/"*.conf)"
+
+SetTestName "Installing without the media module changes only the edition"
+RunInstallConfig "$home" Lite
+AssertEqual "${before/DRB_EDITION=\"Full\"/DRB_EDITION=\"Lite\"}" "$(cat "$home/.config/DrBash/"*.conf)"
+
+SetTestName "An older installation's .conf files get the missing variables, and keep the user's settings"
+home="$(mktemp -d -p "$TMP")"; mkdir -p "$home/.config/DrBash"
+printf '# mine\nDRB_LOG_COLOR=no' > "$home/.config/DrBash/global.conf"      # No final line break
+printf 'DRB_MEDIA_REPO=/old/films\n' > "$home/.config/DrBash/media-scripts.conf"
+RunInstallConfig "$home" Full
+AssertEqual "Full|/usr/local/DrBash/lib|/usr/local/DrBash/media.lib|1|1|0" "$(ShellVars "$home" DRB_EDITION DRB_LIB DRB_MEDIA_LIB)|$(grep -cx 'DRB_LOG_COLOR=no' "$home/.config/DrBash/global.conf")|$(grep -cx 'DRB_MEDIA_REPO=/old/films' "$home/.config/DrBash/media-scripts.conf")|$(grep -c '/my/films' "$home/.config/DrBash/media-scripts.conf")"
+
+SetTestName "The installer deletes its old ~/.bashrc.d/drbash.sh, but not somebody else's"
+mkdir "$home/.bashrc.d"; echo "$BASHRC_FILE_HEADER" > "$home/.bashrc.d/drbash.sh"
+RemoveOldStartupFile "$home/.bashrc.d" >/dev/null
+r1="$([[ -e "$home/.bashrc.d" ]] || echo gone)"
+mkdir "$home/.bashrc.d"; echo "# mine" > "$home/.bashrc.d/drbash.sh"
+RemoveOldStartupFile "$home/.bashrc.d" >/dev/null
+AssertEqual "gone|# mine" "$r1|$(cat "$home/.bashrc.d/drbash.sh")"
+
+SetTestName "The installer removes the retired scripts and their links, and nothing else"
+old="$(mktemp -d -p "$TMP")"; mkdir -p "$old/src/media.shd" "$old/bin" "$old/man/man1"
+touch "$old/src/media.shd/"{media-fixtitle.sh,media-fixtags.sh,mine.sh} "$old/man/man1/"{media-fixtitle,paste}.1.gz
+ln -s "$old/src/media.shd/media-fixtitle.sh" "$old/bin/media-fixtitle"; ln -s "$old/src/media.shd/mine.sh" "$old/bin/mine"
+ln -s /elsewhere/media-fixtags "$old/bin/media-fixtags"
+( sudo() { "$@"; }; DRB_SRC="$old/src" DRB_BIN="$old/bin" MAN_DIR="$old/man" RemoveRetiredFiles )
+AssertEqual "media-fixtags mine|mine.sh|paste.1.gz" "$(ls "$old/bin" | paste -sd' ')|$(ls "$old/src/media.shd")|$(ls "$old/man/man1")"
 
 # ---------- Installer: media data files ----------
 

@@ -36,11 +36,11 @@ Basically, I'm just one guy and it's really late in the game to be writing a bet
 ** The installer asks whether you want the media management module, because it's huge and complex. `./install -M` says no for you.
 ** Hate questions? `./install -a` (or `--auto`, `-q`, `--quiet`) answers all of them for you: media module, `~/Videos` as your media repository, and the lines in your ~/.bashrc. `./install -a=PATH` uses PATH as your media repository instead. Add `-M` and you get no media module, still no questions.
 * Follow any additional instructions that the installer may provide
-** Primarily: the installer writes the environment variables to `~/.bashrc.d/drbash.sh`, and your ~/.bashrc needs a few lines that read the files in `~/.bashrc.d`. The installer offers to add them, or you can do that sort of thing wherever you like.
+** Primarily: your settings and environment variables are in `~/.config/DrBash/*.conf`, and your ~/.bashrc needs a few lines that read those files. The installer offers to add them, or you can do that sort of thing wherever you like.
 * Changed your mind? `./install -u` takes it all back out, and `./install -up` takes your settings with it, no questions asked (see the FAQ for how we feel about that). Your ~/.bashrc stays as it is.
 
 ### For contributors to this project:
-* Clone this repo then run `./install-dev.sh` from it. Dr. Bash then runs straight from your clone: `/usr/local/DrBash` links to it. The installer builds the .NET programs (it installs the .NET 10 SDK if you don't have it), runs ./mkbinlink to create symlinks in `/usr/local/bin` to the executable scripts and programs in this repo, and writes everything it did to `install.log`. You get the media module whether you like it or not, with `~/Videos` as the media repository. You're a developer: change it in `~/.DrBash/media-scripts.conf` if you don't like it. It still asks whether you want Visual Studio Code and the ~/.bashrc lines. `./install-dev.sh -a` (or `--auto`, `-q`, `--quiet`) says yes to both, and `-a=PATH` sets your media repository too.
+* Clone this repo then run `./install-dev.sh` from it. Dr. Bash then runs straight from your clone: `/usr/local/DrBash` links to it. The installer builds the .NET programs (it installs the .NET 10 SDK if you don't have it), runs ./mkbinlink to create symlinks in `/usr/local/bin` to the executable scripts and programs in this repo, and writes everything it did to `install.log`. You get the media module whether you like it or not, with `~/Videos` as the media repository. You're a developer: change it in `~/.config/DrBash/media-scripts.conf` if you don't like it. It still asks whether you want Visual Studio Code and the ~/.bashrc lines. `./install-dev.sh -a` (or `--auto`, `-q`, `--quiet`) says yes to both, and `-a=PATH` sets your media repository too.
 * Create `~/bin` as a symlink to `/usr/local/bin` (`ln -s /usr/local/bin ~/bin`), ensure that `~/bin/` is in your path, and Bob's your uncle. (I'm not really that old; I just think it's funny)
 * Refer to the Scripts section below for a summary of what the most significant scripts do.
 * Check for README.md files in the subdirectories for a technical description of every single script
@@ -231,20 +231,21 @@ A collection of powerful methods for serializing, deserializing, and making bulk
 These scripts are intended to be sourced into one's environment - usually in ~/.bashrc - to serve as complementary commands to the ones Bash natively provides. As such, the script files themselves are of little interest. The important part is the commands themselves, of which there can be many per file. So, let's dig in...
 
 # Environment Variables
-You're going to want these defined in your shell. The installer writes them to `~/.bashrc.d/drbash.sh`, and offers to add the lines to your ~/.bashrc that source the files in `~/.bashrc.d`:
+You're going to want these defined in your shell. The installer writes them to `global.conf` (and the media ones to `media-scripts.conf`) in `~/.config/DrBash`, and offers to add the lines to your ~/.bashrc that source those files:
 
-* DRB_LIB - The library directory. Default: `/usr/local/lib`
-* DRB_SRC - Where the scripts are installed. Default: `/usr/local/src`
-* DRB_ENV - The environment scripts. Default: `/usr/local/env`
+* DRB_LIB - The library directory. The installer sets it to `/usr/local/DrBash/lib`
+* DRB_SRC - Where the scripts are installed. The installer sets it to `/usr/local/DrBash`
+* DRB_ENV - The environment scripts. The installer sets it to `/usr/local/DrBash/env`
 * DRB_BIN - Where the command symlinks go. Default: `/usr/local/bin`
-* DRB_DATA - This is where your config files will be. Default: `~/.DrBash`
+* DRB_DATA - This is where your config files will be. Default: `~/.config/DrBash`. The installer moves the settings there from `~/.DrBash`, where they were before
 * DRB_EDITION - `Full` or `Lite`. Set to `Full` to have `drbash.sh` load the media libraries too.
 
 Much of the code assumes these are set, so do set them.
 
-If you install the media module, the installer also gives you this one:
+If you install the media module, the installer also gives you these, in `media-scripts.conf`:
 
-* DRB_MEDIA_LIB - The location of the media libraries (`media.lib/`). The media scripts load their libraries from here. Default: `/usr/local/src/media.lib`
+* DRB_MEDIA_LIB - The location of the media libraries (`media.lib/`). The media scripts load their libraries from here. The installer sets it to `/usr/local/DrBash/media.lib`
+* DRB_MEDIA_NET - The location of the media .NET programs. The installer sets it to `/usr/local/DrBash/media.net`
 
 The media settings go in `$DRB_DATA/media-scripts.conf`. The installer writes one with all of them, and your media repository (it asks you for that one). Each one is optional and has a default:
 
@@ -259,7 +260,7 @@ The media settings go in `$DRB_DATA/media-scripts.conf`. The installer writes on
 # Configuration Files
 These are located in `$DRB_DATA`. You can open any of them in your editor with `drbashctl`.
 
-* global.conf - (sourced) Global Dr. Bash settings. This one is required, even if it's empty. The installer creates it (but never overwrites yours) with these settings:
+* global.conf - (sourced) Global Dr. Bash settings. This one is required. The installer creates it with the environment variables above and these settings. If you already have one, it only adds the environment variables that are missing, and sets DRB_EDITION:
   * DRB_LOG_COLOR - Colored text in log messages. Installed as: `yes`
   * DRB_LOG_TIMESTAMPS - A timestamp on each log message. Installed as: `no`
   * DRB_LOG_LABELS - The log level (e.g. ERROR) on each log message. Installed as: `no`
@@ -271,9 +272,9 @@ The rest are only necessary if you want to use the media-related scripts. Even t
 Every .shdata file is a little Bash script that assigns one variable: a list (`abbr=( ... )`) or an associative array (`declare -A tagfixes=( ... )`), one entry per line between the parentheses. Got files from an older version, in the old one-entry-per-line format? The media scripts convert each one the first time they read it and keep your original next to it as `FILE.old`. The C# programs read both formats and never touch your files.
 
 * media-scripts.conf - (sourced) An attempt to centralize what config can be centralized among the media scripts. Currently, it's just the collection of DRB_MEDIA_* settings mentioned above.
-* media-fixtags-tagfixes.shdata - (sourced) Declares the associative array `tagfixes`: regular expressions as keys and literal strings as values. Used to correct manual entry errors in media file tags. The installer's version has a one-entry example: `declare -A tagfixes=(` / `  [favorite]='fav'` / `)`.
 The next six are all for media-fixname, which fixes the title and the tags in one go. (It used to be two scripts, media-fixtitle and media-fixtags. The files kept their names.)
 
+* media-fixtags-tagfixes.shdata - (sourced) Declares the associative array `tagfixes`: regular expressions as keys and literal strings as values. Used to correct manual entry errors in media file tags. The installer's version has a one-entry example: `declare -A tagfixes=(` / `  [favorite]='fav'` / `)`.
 * media-fixtags-autotags.shdata - (sourced) Declares the associative array `autotags`, same format as media-fixtags-tagfixes.shdata, but the keys are regular expressions matched against the title (case doesn't matter) and the values are tags. When a key matches, its tag is added to that file's tags, before the tag fixes run. The installer's version is empty: `declare -A autotags=(` / `)`.
 * media-fixtitle-abbr.shdata - (sourced) The list `abbr`, one single-quoted entry per line, of abbreviations or anything else that you want to always be in upper case in media file names. The installer's version has a starter list (HD, DVD, PG-13, etc.).
 * media-fixtitle-delete.shdata - (sourced) The list `delete`: regular expressions that if matched against a filename will indicate that it should be deleted. Examples include stuff like '.crdownload', '.part', etc. The installer's version matches backup files (name ends in `~`) and partial downloads (`.part`). Patterns that would match every file name, like `()` or `.*`, are ignored with a warning.

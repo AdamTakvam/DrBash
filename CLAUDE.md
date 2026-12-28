@@ -137,13 +137,17 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
      the help, as -h does. The media module writes `$DRB_DATA/media-scripts.conf` with every DRB_MEDIA_* default (full
      paths: the Bash defaults keep a literal `~`); DRB_MEDIA_REPO is there, and (the owner, 2026-12-23) also exported in ~/.bashrc.d/drbash.sh.
      The owner's original file used `DRB_MEDIA_REPO=${DRB_MEDIA_REPO:-/path}`; the C# ShellSyntax rejects `${X:-y}`.
-   - ~/.bashrc (the owner, 2026-12-22): the DRB_* exports go in `~/.bashrc.d/drbash.sh` (rewritten by each install).
-     ShowSalutation offers to append a loop to ~/.bashrc that sources ~/.bashrc.d/* (skipped if ~/.bashrc already
-     mentions .bashrc.d; -a adds it without asking). The uninstaller never edits ~/.bashrc. Later idea, not decided:
-     move the ~/.DrBash config files to ~/.bashrc.d too.
+   - ~/.bashrc (the owner, 2026-12-28): it sources `~/.config/DrBash/*.conf`, so every DRB_* variable is in global.conf or
+     media-scripts.conf (`export`), and nowhere else. ShowSalutation offers to append that loop (`BASHRC_LOOP`; skipped if
+     ~/.bashrc already reads the .conf files; -a adds it without asking). `SetConfigDefault` adds the variables that an older
+     .conf file does not have; the only value the installer changes is DRB_EDITION. `RemoveOldStartupFile` deletes the
+     ~/.bashrc.d/drbash.sh of earlier installers. The uninstaller never edits ~/.bashrc.
      InstallManpages copies NAME.N.gz from the top folder, lib/ and *.shd/ (media.shd only with media) to manN.
+   - Settings folder (the owner, 2026-12-27): DRB_DATA is ~/.config/DrBash (was ~/.DrBash; everything in it moved, literal
+     path, not XDG_CONFIG_HOME). `MoveOldConfig` (install.sh, both installers) moves an old folder if the new one does not
+     exist; `WarnOldDataExport` reports a ~/.bashrc that still sets the old path. The scripts have no fallback to ~/.DrBash.
    - `./install -u` (2026-12-22): removes the DRB_BIN links into DRB_SRC (or its real path), the man pages, DRB_SRC
-     (only the link for a developer installation) and ~/.bashrc.d/drbash.sh (and the folder if empty). Asks before it
+     (only the link for a developer installation) and an old ~/.bashrc.d/drbash.sh (and the folder if empty). Asks before it
      deletes DRB_DATA (default: keep); `-up` (or -pu; purge) deletes it without asking. If ~/.bashrc has the block of
      an earlier installer (`# Dr. Bash (added by the installer)`), it tells the user to remove it. Keeps .NET, package
      repositories, the drbash group and /usr/local permissions.
@@ -211,21 +215,17 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   The `o` help now says "Show duplicates only" (the owner: the old text read as the same results in another grouping).
   The port groups `p` and `o` within 2 seconds, findvideo.sh passes 0 (same whole second): leave it (the owner). Finding
   duplicates is the first feature where the C# version will diverge from Bash.
-      current folder. Else (false): the current folder. Before, the repository was searched unless -d was given, and -d=.
-      gave the repository. "Unset" means DRB_MEDIA_REPO itself (environment or media-scripts.conf), not ConfigGet: its
-      default ~/Videos is not a configured repository (in Bash the default is the literal text, never a folder; in C# it
-      is expanded and may exist). The help says "true or unset" and describes the fallback.
 - Decided by the owner (2026-12-09), fixed in findvideo.sh and the port:
   (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
   (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).
       Else DRB_MEDIA_REPOSEARCH true or unset: DRB_MEDIA_REPO; if it is unset or does not exist: `Warning: ...` and the
+      current folder. Else (false): the current folder. Before, the repository was searched unless -d was given, and -d=.
+      gave the repository. "Unset" means DRB_MEDIA_REPO itself (environment or media-scripts.conf), not ConfigGet: its
+      default ~/Videos is not a configured repository (in Bash the default is the literal text, never a folder; in C# it
+      is expanded and may exist). The help says "true or unset" and describes the fallback.
   (c) "Unsufficient permissions" is now "Insufficient" (both).
   In the port, `-dfoo` (no =) is an invalid-parameter warning; in Bash, `-d*` takes it as the path "-dfoo" (an error).
 
-### media script fixes in Bash (2026-12-24, the owner: "fix what you can fix"); the port must match
-- Tests: `media.lib/test.media.sh` ("videoinfo, videocomp, media-merge, process-media" and "prompts and odd names").
-- `-v`, `-vv`, `-q`: every script that sources drbash.sh ignored them since October 2025 (`media-fixtitle -vv` really renamed,
-  `trashcan -vv` really deleted): the `=` loader (cli.sh) gives the loaded file `^^^sourced^^^` instead of the script's command line.
 ### media-fixname (2026-12-28)
 - The owner: media-fixtitle and media-fixtags are one script again, `media.shd/media-fixname.sh`. For each file, the title and
   the tags are worked out first; if either fails, the file fails and keeps its name; else one question and one rename. The port
@@ -237,6 +237,10 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
 - Tests of the media scripts must never see the real library: test.media.sh unsets DRB_MEDIA_* and stops if the repository is
   not its own folder (on 2026-12-28 a run put five test files in the owner's library; they were removed).
 
+### media script fixes in Bash (2026-12-24, the owner: "fix what you can fix"); the port must match
+- Tests: `media.lib/test.media.sh` ("videoinfo, videocomp, media-merge, process-media" and "prompts and odd names").
+- `-v`, `-vv`, `-q`: every script that sources drbash.sh ignored them since October 2025 (`media-fixtitle -vv` really renamed,
+  `trashcan -vv` really deleted): the `=` loader (cli.sh) gives the loaded file `^^^sourced^^^` instead of the script's command line.
   Fixed 2026-12-25 (the owner) in drbash.sh, which now calls `_ParseCLI "$@"` itself; scripts must not call it. A script that uses these
   letters for something else sources `drbash.sh ""` (`drbashctl -v`). Tests: lib/test.logging.sh. They also count
   inside combined flags in every script (`-rvv` simulates; before, `trashcan -rvv` deleted): `_ParseCLI` with `IsSimpleFlagParam` (cli.sh).
@@ -258,11 +262,11 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   never folders or media files; -vv only lists.
 - process-media: -s, -st and -vv change nothing (no chown, chmodt or merge); -y and -r go to media-fixtags only.
 - The scripts work on the current folder, never on DRB_MEDIA_STAGING; the help now says so.
+- (The three entries on media-fixtitle and media-fixtags above are now in media-fixname.)
 - Not fixed in Bash: tag fixes and autotags run in hash order (a Bash associative array has no order). The port uses the file order.
 
 ### playlist.sh port (`media.net/Lib/Playlist.cs`, class `Playlist`)
 - PLAYLIST_STRICT/TITLE/FILE/WINFILE are properties (the first three start from the environment). Files and maps are
-- (The three entries on media-fixtitle and media-fixtags above are now in media-fixname.)
   collections, not array names. `_GetShareMap` is `GetShareMap`; the smb.conf path is a constructor parameter (tests).
   `RequirePackage` (internal) lets tests skip installing samba. `tabs 4` runs only when the output is a terminal (Bash also
   wrote the codes into files and pipes). The overwrite question uses `Input.ReadChar` (stderr; Bash: stdout).

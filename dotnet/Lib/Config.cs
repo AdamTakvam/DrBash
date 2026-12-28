@@ -73,7 +73,7 @@ namespace DrDotNet.Lib
                 _variables[variable.Key] = variable.Value;
 
             string home = Variable("HOME") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            _defaults["DRB_DATA"] = home + "/.DrBash";
+            _defaults["DRB_DATA"] = home + "/.config/DrBash";
             _defaults["DRB_SRC"] = "/usr/local";
             _defaults["DRB_LIB"] = "/usr/local/lib";
             _defaults["DRB_ENV"] = "/usr/local/env";

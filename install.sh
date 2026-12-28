@@ -12,14 +12,15 @@ Help() {
   echo
   echo -e "\t-a, --auto, -q, --quiet [=REPO]"
   echo -e "\t\tFully automated installation: no questions. You get the media module, with REPO as your media repository"
-  echo -e "\t\t(default: ~/Videos), and we add the lines to your ~/.bashrc that read ~/.bashrc.d."
+  echo -e "\t\t(default: ~/Videos), and we add the lines to your ~/.bashrc that read your settings."
   echo -e "\t-M\tDo not install the media module (no question). Works with -a too."
-  echo -e "\t-u\tUninstall Dr. Bash. We ask before we delete your settings in DRB_DATA (~/.DrBash)."
+  echo -e "\t-u\tUninstall Dr. Bash. We ask before we delete your settings in DRB_DATA (~/.config/DrBash)."
   echo -e "\t-up\tUninstall and purge: the settings go too, no questions asked."
   echo -e "\t-h\tDisplay this help text."
   echo
-  echo "Your Dr. Bash environment variables go in ~/.bashrc.d/drbash.sh. Your ~/.bashrc needs a few lines to read the files"
-  echo "in ~/.bashrc.d: we offer to add them (-a adds them without asking). We never touch your ~/.bashrc otherwise."
+  echo "Your Dr. Bash settings and environment variables go in global.conf and media-scripts.conf in ~/.config/DrBash. Your"
+  echo "~/.bashrc needs a few lines to read them: we offer to add them (-a adds them without asking). We never touch your"
+  echo "~/.bashrc otherwise."
   echo
   echo "Should I install the media module?"
   echo "The core libraries and the standard utilities are always installed. The media module is optional: the installer asks whether you want it."
@@ -52,7 +53,7 @@ SetInstallVariables() {
   DRB_LIB="$DRB_SRC/lib"
   DRB_ENV="$DRB_SRC/env"
   DRB_BIN="/usr/local/bin"
-  DRB_DATA="$HOME/.DrBash"
+  DRB_DATA="$HOME/.config/DrBash"   # Must match _DATA_DEF in lib/config.sh
   # mkbinlink reads these. Without the export, it looks for scripts in /usr/local, not /usr/local/src.
   export DRB_SRC DRB_SRC_NET DRB_LIB DRB_ENV DRB_BIN DRB_DATA
 
@@ -63,8 +64,34 @@ SetInstallVariables() {
   fi
 }
 
+# Dr. Bash kept its settings in ~/.DrBash before version 0.7. Moves that folder to DRB_DATA, unless DRB_DATA is already
+# there. Also creates the parent folder as the user: DoInstallCommon creates DRB_DATA with sudo.
+# install-dev.sh uses this too.
+MoveOldConfig() {
+  local old="$HOME/.DrBash"
+  mkdir -p "$(dirname "$DRB_DATA")" || return 1
+  [[ -d "$old" ]] || return 0
+
+  if [[ -e "$DRB_DATA" ]]; then
+    echo "Your settings are in $DRB_DATA. The old folder $old is not used anymore: we leave it alone."
+  else
+    mv "$old" "$DRB_DATA" || return 1
+    echo "Moved your settings from $old to $DRB_DATA."
+  fi
+}
+
+# A DRB_DATA line in ~/.bashrc (from an earlier installer, or from bonus/bashrc) can still point to the old folder.
+# We don't edit ~/.bashrc, so tell the user.
+WarnOldDataExport() {
+  grep -qsE '^[^#]*DRB_DATA=.*/\.DrBash\b' ~/.bashrc || return 0
+  echo
+  echo "Warning: your ~/.bashrc sets DRB_DATA to the old folder, ~/.DrBash. Your settings are in $DRB_DATA now."
+  echo "Change that line, or the scripts won't find them."
+}
+
 DoInstallCommon() {
   SetInstallVariables
+  MoveOldConfig || exit 1
 
   for dir in "$DRB_SRC" "$DRB_SRC_NET" "$DRB_LIB" "$DRB_ENV" "$DRB_BIN" "$DRB_DATA"; do 
     sudo mkdir -p "$dir"
@@ -78,45 +105,21 @@ InstallCorrupted() {
   exit 1
 }
 
-# Writes the Dr. Bash environment variables to ~/.bashrc.d/drbash.sh, and offers to add the loop that reads ~/.bashrc.d
-# to ~/.bashrc (-a adds it without asking).
-#
-# TODO: Just because this was once necessary doesn't mean that it is still necessary. We wrote these variable to .bashrc when there wasn't any other option. But now we have global.conf and media-scripts.conf just sitting there with their thumbs up their asses. We should try writing these values there and then make sure everything still works without any of these being defined in the terminal environment. If so, then we can drop this whole .bashrc mess entirely. 
+# The environment variables are in the .conf files in DRB_DATA. Offers to add the loop that reads them to ~/.bashrc (-a adds
+# it without asking).
 ShowSalutation() {
-  # The scripts run as child processes, so the variables must be exported.
-  declare -a setvars
-  setvars+=("export DRB_LIB=\"$DRB_LIB\"")
-  setvars+=("export DRB_SRC=\"$DRB_SRC\"")
-  setvars+=("export DRB_SRC_NET=\"$DRB_SRC_NET\"")
-  setvars+=("export DRB_ENV=\"$DRB_ENV\"")
-  setvars+=("export DRB_BIN=\"$DRB_BIN\"")
-  setvars+=("export DRB_DATA=\"$DRB_DATA\"")
-  setvars+=("export DRB_EDITION=\"$edition\"")
-  if MediaInstall; then
-    setvars+=("export DRB_MEDIA_NET=\"$DRB_MEDIA_NET\"")
-    setvars+=("export DRB_MEDIA_LIB=\"$DRB_MEDIA_LIB\"")
-    setvars+=("export DRB_MEDIA_REPO=\"$DRB_MEDIA_REPO\"")
-    setvars+=("export DRB_MEDIA_STAGING=\"\$DRB_MEDIA_REPO/Staging\"")
-    setvars+=("export DRB_MEDIA_EXTS=\"mp4 avi\"")
-#    setvars+=("export MEDIAUSER=\"$MEDIAUSER\"")
-#    setvars+=("export MEDIAGROUP=\"$MEDIAGROUP\"")
-  fi
-
-  mkdir -p "$BASHRC_DIR"
-  { echo "$BASHRC_FILE_HEADER"; printf "%s\n" "${setvars[@]}"; } > "$BASHRC_FILE"
-
   printf "%b\n" "We're done here, but you're not quite done yet."
   if MediaInstall; then
     printf "%b\n" "Regarding the media scripts specifically, you've still got some configuring to do."
     printf "%b\n" "See the README.md file for all of the details about the configuration settings you can monkey with using drbashctl."
   fi
   echo
-  printf "%b\n" "Your Dr. Bash environment variables are in $BASHRC_FILE."
+  printf "%b\n" "Your Dr. Bash settings and environment variables are in $DRB_DATA."
 
-  if grep -qs '\.bashrc\.d' ~/.bashrc; then
-    printf "%b\n" "Your ~/.bashrc already reads ~/.bashrc.d, so you're all set."
+  if grep -qsE '^[^#]*\.config/DrBash.*\*\.conf' ~/.bashrc; then
+    printf "%b\n" "Your ~/.bashrc already reads them, so you're all set."
   else
-    printf "%b\n" "For your shell to see them, your ~/.bashrc needs these lines at the end:"
+    printf "%b\n" "For your shell to see them, your ~/.bashrc needs these lines:"
     printf "\t%s\n" "${BASHRC_LOOP[@]}"
     echo
     printf "%b\n" "We don't edit people's startup files automatically because a lot of folks are picky about how their shit is set up."
@@ -133,49 +136,78 @@ ShowSalutation() {
       printf "%b\n" "We told you it wouldn't hurt! You let us stuff those lines right up your boot file like pro! We're proud of you!"
     else
       printf "%b\n" "We don't blame you. We're liable to shove things just any old place. It could get awkward!"
-      printf "%b\n" "Add them yourself, or put the export lines from $BASHRC_FILE wherever you like to keep that sort of thing."
+      printf "%b\n" "Add them yourself, wherever you like to keep that sort of thing."
     fi
   fi
+  WarnOldDataExport
   printf "%b\n" "However, there is still one last thing we cannot do, and that is to reload that file into your environment."
   printf "%b\n" "So you either need to run: source ~/.bashrc or log out and log back in. Then you can play with all of our dangly bits!"
 }
 
-# Creates the global configuration file, unless there already is one.
+# Adds "export NAME=VALUE" to a .conf file, unless the file sets NAME already.
+# + $1 = the file
+# + $2 = the variable name
+# + $3 = the value, as Bash code (between double quotes in the file)
+SetConfigDefault() {
+  grep -qsE "^[[:space:]]*(export[[:space:]]+)?$2=" "$1" && return 0
+  [[ -s "$1" && -n "$(tail -c1 "$1")" ]] && echo >> "$1"    # The last line has no line break
+  printf 'export %s="%s"\n' "$2" "$3" >> "$1"
+}
+
+# Creates the global configuration file, unless there already is one. ~/.bashrc reads it, so it has the environment
+# variables too: a file from an earlier version gets the ones it doesn't have. Only DRB_EDITION is ever changed.
 InstallGlobalConfig() {
   local config_file="${DRB_DATA%/}/global.conf"
-  [[ -e "$config_file" ]] && return 0
-
-  cat > "$config_file" <<'CONF'
+  [[ -e "$config_file" ]] || cat > "$config_file" <<'CONF'
 # Dr. Bash global configuration. This file is sourced, so it's plain Bash.
 # View or change a setting with: drbashctl global KEY [VALUE]
 # Booleans accept true/false, yes/no, or 1/0 (any case).
 
 # Colored text in log messages
-DRB_LOG_COLOR=yes
+export DRB_LOG_COLOR=yes
 
 # Timestamp on each log message
-DRB_LOG_TIMESTAMPS=no
+export DRB_LOG_TIMESTAMPS=no
 
 # Log level label (e.g. ERROR) on each log message
-DRB_LOG_LABELS=no
+export DRB_LOG_LABELS=no
+
+# Environment variables: Full (with the media module) or Lite, and where everything is
 CONF
+
+  SetConfigDefault "$config_file" DRB_EDITION "$edition"
+  sed -i -E --follow-symlinks "s/^([[:space:]]*(export[[:space:]]+)?DRB_EDITION=).*/\1\"$edition\"/" "$config_file"
+  SetConfigDefault "$config_file" DRB_DATA '$HOME/.config/DrBash'
+  SetConfigDefault "$config_file" DRB_BIN '/usr/local/bin'
+  SetConfigDefault "$config_file" DRB_SRC '/usr/local/DrBash'
+  SetConfigDefault "$config_file" DRB_SRC_NET '$DRB_SRC/dotnet'
+  SetConfigDefault "$config_file" DRB_LIB '$DRB_SRC/lib'
+  SetConfigDefault "$config_file" DRB_ENV '$DRB_SRC/env'
 }
 
-# The Dr. Bash environment variables go in a file of their own, which ~/.bashrc reads. The uninstaller deletes the file
-# and never touches ~/.bashrc.
-declare -r BASHRC_DIR="$HOME/.bashrc.d"
-declare -r BASHRC_FILE="$BASHRC_DIR/drbash.sh"
-declare -r BASHRC_FILE_HEADER="# Dr. Bash environment variables, written by the installer. ./install -u deletes this file."
 # The lines that the installer offers to add to ~/.bashrc.
 declare -ra BASHRC_LOOP=(
-  "# Source the files in ~/.bashrc.d (added by the Dr. Bash installer)"
-  "if [ -d ~/.bashrc.d ]; then"
-  "  for rc in ~/.bashrc.d/*; do"
-  "    [ -f \"\$rc\" ] && . \"\$rc\""
-  "  done"
-  "  unset rc"
-  "fi"
+  "# Dr. Bash settings and environment variables (added by the Dr. Bash installer)"
+  "for conf in \"\$HOME/.config/DrBash\"/*.conf; do"
+  "  [[ -r \"\$conf\" ]] && source \"\$conf\""
+  "done"
+  "unset conf"
 )
+
+# Earlier installers wrote the variables to this file in ~/.bashrc.d.
+declare -r BASHRC_FILE_HEADER="# Dr. Bash environment variables, written by the installer. ./install -u deletes this file."
+
+# Deletes the drbash.sh of an earlier installer, and its folder if nothing else is in it. A file that the installer did
+# not write stays. install-dev.sh uses this too.
+# + $1 = the folder (default: ~/.bashrc.d)
+RemoveOldStartupFile() {
+  local dir="${1:-$HOME/.bashrc.d}"
+  grep -qsxF "$BASHRC_FILE_HEADER" "$dir/drbash.sh" || return 0
+  rm -f "$dir/drbash.sh"
+  rmdir --ignore-fail-on-non-empty "$dir"
+  echo "Removed $dir/drbash.sh: the environment variables are in the .conf files in ~/.config/DrBash."
+}
+
 # Earlier installers wrote the variables into ~/.bashrc itself, below this line.
 declare -r OLD_BASHRC_MARKER="# Dr. Bash (added by the installer)"
 
@@ -207,30 +239,36 @@ InstallMediaConfig() {
     echo "# View or change a setting with: drbashctl media KEY [VALUE]"
     echo
     echo "# Your main media repository"
-    printf 'DRB_MEDIA_REPO=%q\n' "$DRB_MEDIA_REPO"
+    printf 'export DRB_MEDIA_REPO=%q\n' "${DRB_MEDIA_REPO%/}"
     echo
     echo "# Where new media lands before it's processed"
-    printf 'DRB_MEDIA_STAGING=%q\n' "${DRB_MEDIA_REPO%/}/Staging"
+    echo 'export DRB_MEDIA_STAGING="$DRB_MEDIA_REPO/Staging"'
     echo
     echo "# File extensions of media files (case doesn't matter). The media scripts leave every other file alone."
-    echo "DRB_MEDIA_EXTS='mp4 avi'"
+    echo 'export DRB_MEDIA_EXTS="mp4 avi"'
     echo
     echo "# Where findvideo saves playlists"
-    printf 'DRB_MEDIA_PLAYLISTS=%q\n' "$HOME/Videos/Playlists"
+    printf 'export DRB_MEDIA_PLAYLISTS=%q\n' "$HOME/Videos/Playlists"
     echo
     echo "# Maps a server path to the path your client machines use, for playlists: PATH=DRIVE_LETTER|UNC|URL"
-    echo "#DRB_MEDIA_MAP='/share/videos/=Z'"
+    echo "#export DRB_MEDIA_MAP='/share/videos/=Z'"
     echo
     echo "# Display media properties in compact (one line) form"
-    echo "DRB_MEDIA_COMPACT=true"
+    echo "export DRB_MEDIA_COMPACT=true"
     echo
     echo "# findvideo searches the media repository (true) or the current directory (false)"
-    echo "DRB_MEDIA_REPOSEARCH=true"
+    echo "export DRB_MEDIA_REPOSEARCH=true"
     echo
     echo "# The owner and group that setperms gives media files. Default: whoever runs it, and users"
-    echo "#DRB_MEDIA_USER=$(whoami)"
-    echo "#DRB_MEDIA_GROUP=users"
+    echo "#export DRB_MEDIA_USER=$(whoami)"
+    echo "#export DRB_MEDIA_GROUP=users"
+    echo
+    echo "# Where the media libraries and .NET programs are"
   } > "$data/media-scripts.conf"
+  # A file from an earlier version gets the variables it doesn't have.
+  SetConfigDefault "$data/media-scripts.conf" DRB_MEDIA_LIB '$DRB_SRC/media.lib'
+  SetConfigDefault "$data/media-scripts.conf" DRB_MEDIA_NET '$DRB_SRC/media.net'
+  SetConfigDefault "$data/media-scripts.conf" DRB_MEDIA_REPO "${DRB_MEDIA_REPO%/}"
 
   # The data files are Bash: each one assigns one list, one quoted entry per line.
   [[ -e "$data/media-fixtitle-abbr.shdata" ]] || WriteMediaList "$data/media-fixtitle-abbr.shdata" abbr \
@@ -271,6 +309,20 @@ ListManpages() {
   local page
   for page in "$1"/*.[1-9].gz "$1"/lib/*.[1-9].gz "$1"/*.shd/*.[1-9].gz; do
     [[ -f "$page" ]] && printf "%s\n" "$page"
+  done
+}
+
+# Removes the scripts of earlier versions that media-fixname replaced, with their links and man page. Otherwise mkbinlink
+# would link the old copies again. install-dev.sh uses this too.
+RemoveRetiredFiles() {
+  local name link real
+  real="$(realpath "$DRB_SRC")"
+  for name in media-fixtitle media-fixtags; do
+    link="$DRB_BIN/$name"
+    if [[ -L "$link" && ( "$(readlink "$link")" == "$DRB_SRC"/* || "$(readlink "$link")" == "$real"/* ) ]]; then
+      sudo rm -f "$link"
+    fi
+    sudo rm -f "$DRB_SRC/media.shd/$name.sh" "$DRB_SRC/media.shd/$name.1.gz" "$MAN_DIR/man1/$name.1.gz"
   done
 }
 
@@ -390,6 +442,8 @@ DoInstall() {
   DoInstallCommon
   InstallGlobalConfig
   MediaInstall && InstallMediaConfig
+  RemoveOldStartupFile
+  RemoveRetiredFiles
 
   sudo cp -r lib/* "$DRB_LIB"
   sudo cp -r env/* "$DRB_ENV"
@@ -417,12 +471,12 @@ DoInstall() {
 }
 
 # Removes what the installer put on the system: the links in DRB_BIN that point into DRB_SRC, the man pages,
-# DRB_SRC (for a developer installation, only the link: the repository stays) and ~/.bashrc.d/drbash.sh.
+# DRB_SRC (for a developer installation, only the link: the repository stays) and an old ~/.bashrc.d/drbash.sh.
 # DRB_DATA (the settings) goes too if the user says so, or with -p (purge). ~/.bashrc is never changed.
 # Not removed: .NET and the package repositories (other programs may use them), and from a developer installation the
 # drbash group and the group permissions of /usr/local and /usr/local/bin.
 DoUninstall() {
-  local src="${DRB_SRC:-/usr/local/DrBash}" bin="${DRB_BIN:-/usr/local/bin}" data="${DRB_DATA:-$HOME/.DrBash}"
+  local src="${DRB_SRC:-/usr/local/DrBash}" bin="${DRB_BIN:-/usr/local/bin}" data="${DRB_DATA:-$HOME/.config/DrBash}"
   src="${src%/}"
 
   if [[ ! -f "$src/lib/drbash.sh" || ! -f "$src/install.sh" ]]; then
@@ -465,11 +519,8 @@ DoUninstall() {
     echo "Removed $src."
   fi
 
-  if [[ -f "$BASHRC_FILE" ]]; then
-    rm -f "$BASHRC_FILE"
-    rmdir --ignore-fail-on-non-empty "$BASHRC_DIR"
-    echo "Removed $BASHRC_FILE. The lines in your ~/.bashrc that read ~/.bashrc.d stay: they don't hurt anybody."
-  fi
+  RemoveOldStartupFile
+  echo "The lines in your ~/.bashrc that read ~/.config/DrBash stay: we don't touch your ~/.bashrc."
   if grep -qxsF "$OLD_BASHRC_MARKER" ~/.bashrc; then
     echo "An earlier installer put DRB_* lines in your ~/.bashrc (below \"$OLD_BASHRC_MARKER\"). We don't touch"
     echo "your ~/.bashrc, so take them out yourself."

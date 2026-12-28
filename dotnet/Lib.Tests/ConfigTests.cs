@@ -101,7 +101,7 @@ namespace DrDotNet.Lib.Tests
         public void Defaults_MatchBash()
         {
             var config = new Config(_log, new Dictionary<string, string> { ["HOME"] = "/home/u" });
-            Assert.Equal("/home/u/.DrBash", config.Data);
+            Assert.Equal("/home/u/.config/DrBash", config.Data);
             Assert.Equal("/usr/local", config.Src);
             Assert.Equal("/usr/local/lib", config.Lib);
             Assert.Equal("/usr/local/env", config.Env);
