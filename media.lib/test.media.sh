@@ -753,7 +753,7 @@ AssertEqual "0|the movie [favorite 720p].mp4" "$RC|$(ls)"
 SetTestName "media-fixname: All asks once for all files"
 NewMediaDir "one a [720p].mp4" "one b [720p].mp4"
 RunCmd "ann" media-fixname     # An n would answer a second question
-AssertEqual "0|One a [720p].mp4 One B [720p].mp4" "$RC|$(ls | paste -sd' ')"
+AssertEqual "0|One B [720p].mp4 One a [720p].mp4" "$RC|$(LC_ALL=C ls | paste -sd' ')"
 
 SetTestName "media-fixname: Quit exits 2, and renames and deletes nothing more"
 NewMediaDir "the movie [720p].mp4" "One.part"
@@ -766,7 +766,7 @@ cp "$TMP/exiftool.bad" "$STUBS/exiftool"
 NewMediaDir "the movie [favorite].mp4" "zed film [favorite 720p].mp4"
 RunCmd "" media-fixname -y
 cp "$TMP/exiftool.good" "$STUBS/exiftool"
-AssertEqual "1|the movie [favorite].mp4 Zed Film [fav 720p].mp4|1" "$RC|$(ls | paste -sd' ')|$(grep -c 'Processing failed for: the movie' <<< "$OUT")"
+AssertEqual "1|Zed Film [fav 720p].mp4 the movie [favorite].mp4|1" "$RC|$(LC_ALL=C ls | paste -sd' ')|$(grep -c 'Processing failed for: the movie' <<< "$OUT")"
 
 SetTestName "media-fixname renames nothing if the tag fixes file is malformed"
 cp "$TAGFIXES_FILE" "$TMP/tagfixes.ok"; echo "([oops]='x'" > "$TAGFIXES_FILE"
