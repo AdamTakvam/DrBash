@@ -241,7 +241,7 @@ namespace DrMedia.FindVideo
                 "  \tn\tApply file normalization rules (media-fixtitle) to all files in result set.\n" +
                 "  \tn #...\tApply file normalization rules to the specified files.\n" +
                 "  \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge\n" +
-                "  \to\tSame as 'p' but only show the files grouped by runtime\n" +
+                "  \to\tShow duplicates only (results with matching runtimes)\n" +
                 "  \tp\tShow media properties for all search results ordered and color-grouped by runtime.\n" +
                 "  \tp #...\tGet media properties. Specify one or more file indices (e.g. p 1 2 3). Results ordered and color-grouped by runtime.\n" +
                 "  \tr\tRefresh/Redisplay the list of matches.\n" +
@@ -922,6 +922,8 @@ namespace DrMedia.FindVideo
             const string error = "Error: Configured media file mapping cannot resolve media file path";
             string[] driveMap = SplitMapping(_media.Map);
             if (driveMap.Length != 2)
+            if (dupesOnly && colorIndex == 0)
+                _log.Log("No duplicates found.");
                 return error;
 
             var urlMap = new Dictionary<string, string> { [driveMap[0]] = driveMap[1] };

@@ -211,6 +211,10 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
   (a) `p #...` results are sorted and color-grouped by runtime (as the code did); the help now says so.
   (b) The search folder: `-d=PATH` takes precedence; if it does not exist: error, exit 1 (`-d=.` is the current folder).
       Else DRB_MEDIA_REPOSEARCH true or unset: DRB_MEDIA_REPO; if it is unset or does not exist: `Warning: ...` and the
+- 2026-12-28: `o` without duplicates printed nothing, which looked broken: both versions now say "No duplicates found."
+  The `o` help now says "Show duplicates only" (the owner: the old text read as the same results in another grouping).
+  The port groups `p` and `o` within 2 seconds, findvideo.sh passes 0 (same whole second): leave it (the owner). Finding
+  duplicates is the first feature where the C# version will diverge from Bash.
       current folder. Else (false): the current folder. Before, the repository was searched unless -d was given, and -d=.
       gave the repository. "Unset" means DRB_MEDIA_REPO itself (environment or media-scripts.conf), not ConfigGet: its
       default ~/Videos is not a configured repository (in Bash the default is the literal text, never a folder; in C# it

@@ -55,8 +55,8 @@
                                        of files in a staging area and merge them
                                        into your main repo, exit this program
                                        and run: mediamerge
-    o                                  Same as 'p' but only show the files
-                                       grouped by runtime
+    o                                  Show duplicates only (results with
+                                       matching runtimes)
     p                                  Show media properties for all search
                                        results ordered and color-grouped by
                                        runtime.

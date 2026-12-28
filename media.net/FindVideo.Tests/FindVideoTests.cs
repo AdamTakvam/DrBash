@@ -752,6 +752,15 @@ namespace DrMedia.FindVideo.Tests
         }
 
         [Fact]
+        public void O_NoGroups_SaysSo()
+        {
+            AddClips();
+            Type("o 0 3", "q");
+            Run("-d=" + Root, "clip");
+            Assert.Contains("No duplicates found.", _out.ToString(), StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void O_NeedsTwoFiles()
         {
             AddClips();

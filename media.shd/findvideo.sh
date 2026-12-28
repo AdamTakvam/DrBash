@@ -93,7 +93,7 @@ DisplayPromptHelp() {
   \tn\tApply file normalization rules (media-fixtitle) to all files in result set.
   \tn #...\tApply file normalization rules to the specified files.
   \t\tIf you want to apply the rules to a set of files in a staging area and merge them into your main repo, exit this program and run: mediamerge
-  \to\tSame as 'p' but only show the files grouped by runtime
+  \to\tShow duplicates only (results with matching runtimes)
   \tp\tShow media properties for all search results ordered and color-grouped by runtime.
   \tp #...\tGet media properties. Specify one or more file indices (e.g. p 1 2 3). Results ordered and color-grouped by runtime.
   \tr\tRefresh/Redisplay the list of matches.
@@ -699,6 +699,7 @@ GetFileProps() {
 # Prints the client path of a media file, using the mapping in DRB_MEDIA_MAP (PATH=DRIVE_LETTER|UNC|URL).
 GetURL() {
   local mediaFile="$1"
+  (( _dupesonly == 1 && colorIndex == 0 )) && Log "No duplicates found."
   local -a driveMap
   local -A _urlMap
 
