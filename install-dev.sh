@@ -107,6 +107,9 @@ DoInstallDev() {
   mkdir -p "$DRB_DATA"
   InstallGlobalConfig
   InstallMediaConfig
+  AskMediaSetup
+  Step "The owner and group of the media files"
+  SetupMediaOwner
   RemoveOldStartupFile
   RemoveRetiredFiles
 
@@ -126,6 +129,9 @@ DoInstallDev() {
 
   Step "Man pages"
   InstallManpages
+
+  Step "Samba"
+  SetupSamba
 
   Step "Done"
   ShowSalutation

@@ -22,6 +22,12 @@ Help() {
   echo "~/.bashrc needs a few lines to read them: we offer to add them (-a adds them without asking). We never touch your"
   echo "~/.bashrc otherwise."
   echo
+  echo "With the media module, the installer asks whether you watch your videos on other computers (client/server) or on this"
+  echo "one (stand-alone workstation: no Samba, so ignore what we say about it below). It also asks which user and group own your media files, and creates them if they don't"
+  echo "exist. If you don't have Samba yet, it installs it and offers to share your videos with your Windows workstations, so"
+  echo "that they can play the playlists findvideo makes. If you do have Samba, we don't touch it. With -a, the owner is you"
+  echo "(or whatever you chose before), and Samba is skipped, because a share needs a password."
+  echo
   echo "Should I install the media module?"
   echo "The core libraries and the standard utilities are always installed. The media module is optional: the installer asks whether you want it."
   echo "Pragmatically, it's all about whether or not you want the media library module. If your situation is anything other than a Linux server hosting videos to client workstations (ideally running Windows for full feature compatability) then you might as well say no because the media module is huge and complex and will get in your way if you don't want it. For example, if you say yes, the very next prompt will ask for the location of your media repository. If you don't have one, this question might be distressing. But we don't want to distress you. So if you just press <enter> when you see that question, we quietly skip the media module because we're helpful like that."
@@ -154,6 +160,33 @@ SetConfigDefault() {
   printf 'export %s="%s"\n' "$2" "$3" >> "$1"
 }
 
+# Sets NAME in a .conf file: changes the line that sets it, else a commented line (#export NAME=...), else adds a line.
+# + $1 = the file
+# + $2 = the variable name
+# + $3 = the value (as is: this function quotes it)
+SetConfigValue() {
+  local value="$3" live line new='' done=''
+  value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; value="${value//\$/\\\$}"; value="${value//\`/\\\`}"
+  grep -qsE "^[[:space:]]*(export[[:space:]]+)?$2=" "$1" && live='(export[[:space:]]+)?' || live='#[[:space:]]*(export[[:space:]]+)?'
+  while IFS= read -r line || [[ "$line" ]]; do
+    if [[ ! "$done" && "$line" =~ ^[[:space:]]*$live$2= ]]; then
+      line="export $2=\"$value\""
+      done=1
+    fi
+    new+="$line"$'\n'
+  done < "$1"
+  [[ "$done" ]] || new+="export $2=\"$value\""$'\n'
+  printf '%s' "$new" > "$1"
+}
+
+# Prints the value of a variable in the media configuration file, or nothing.
+# + $1 = the variable name
+GetMediaConfigValue() (
+  unset "$1"
+  source "${DRB_DATA%/}/media-scripts.conf" >/dev/null 2>&1
+  printf '%s' "${!1}"
+)
+
 # Creates the global configuration file, unless there already is one. ~/.bashrc reads it, so it has the environment
 # variables too: a file from an earlier version gets the ones it doesn't have. Only DRB_EDITION is ever changed.
 InstallGlobalConfig() {
@@ -175,8 +208,7 @@ export DRB_LOG_LABELS=no
 # Environment variables: Full (with the media module) or Lite, and where everything is
 CONF
 
-  SetConfigDefault "$config_file" DRB_EDITION "$edition"
-  sed -i -E --follow-symlinks "s/^([[:space:]]*(export[[:space:]]+)?DRB_EDITION=).*/\1\"$edition\"/" "$config_file"
+  SetConfigValue "$config_file" DRB_EDITION "$edition"
   SetConfigDefault "$config_file" DRB_DATA '$HOME/.config/DrBash'
   SetConfigDefault "$config_file" DRB_BIN '/usr/local/bin'
   SetConfigDefault "$config_file" DRB_SRC '/usr/local/DrBash'
@@ -248,7 +280,7 @@ InstallMediaConfig() {
     echo 'export DRB_MEDIA_EXTS="mp4 avi"'
     echo
     echo "# Where findvideo saves playlists"
-    printf 'export DRB_MEDIA_PLAYLISTS=%q\n' "$HOME/Videos/Playlists"
+    echo 'export DRB_MEDIA_PLAYLISTS="$DRB_MEDIA_REPO/Playlists"'
     echo
     echo "# Maps a server path to the path your client machines use, for playlists: PATH=DRIVE_LETTER|UNC|URL"
     echo "#export DRB_MEDIA_MAP='/share/videos/=Z'"
@@ -259,7 +291,10 @@ InstallMediaConfig() {
     echo "# findvideo searches the media repository (true) or the current directory (false)"
     echo "export DRB_MEDIA_REPOSEARCH=true"
     echo
-    echo "# The owner and group that setperms gives media files. Default: whoever runs it, and users"
+    echo "# Where you watch your videos: server = on other computers, over the network; workstation = on this computer"
+    echo "export DRB_MEDIA_SETUP=server"
+    echo
+    echo "# The owner and group that process-media and setperms give media files"
     echo "#export DRB_MEDIA_USER=$(whoami)"
     echo "#export DRB_MEDIA_GROUP=users"
     echo
@@ -385,6 +420,7 @@ AskMediaModule() {
       fi
     fi
     DRB_MEDIA_REPO="${DRB_MEDIA_REPO/#\~/$HOME}"
+    [[ -z "$DRB_MEDIA_REPO" || "$DRB_MEDIA_REPO" == /* ]] || DRB_MEDIA_REPO="$PWD/$DRB_MEDIA_REPO"
     if [[ -z "$DRB_MEDIA_REPO" ]]; then
       printf "%b\n" "No media repo? No problem. We'll just skip the media module..."
       media="no"
@@ -394,6 +430,208 @@ AskMediaModule() {
   MediaInstall && edition="Full" || edition="Lite"
   # mkbinlink reads it.
   export DRB_EDITION="$edition"
+}
+
+# Asks for a user or group name until it is one that Linux accepts. Sets the variable named $1.
+# + $1 = the variable
+# + $2 = the question
+# + $3 = the default (Enter)
+AskName() {
+  local -n _name="$1"
+  while true; do
+    _name="$3"
+    [[ "$auto" == "yes" ]] && return 0
+    read -r -p "$2 [$3]? " _name || { _name="$3"; return 0; }    # No terminal: the default
+    _name="${_name:-$3}"
+    # findvideo reads these in lower case
+    [[ "$_name" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && return 0
+    echo "That's not a name Linux will accept. Lower-case letters, digits, - and _ only, and start with a letter."
+  done
+}
+
+# Asks where the videos are played, and saves the answer in media-scripts.conf as DRB_MEDIA_SETUP: server (on other
+# computers) or workstation (on this one). The default is the saved answer, else server. install-dev.sh uses this too.
+AskMediaSetup() {
+  local conf="${DRB_DATA%/}/media-scripts.conf" setup choice=''
+  setup="$(GetMediaConfigValue DRB_MEDIA_SETUP)"
+  [[ "$setup" == workstation ]] || setup="server"
+
+  if [[ "$auto" != "yes" ]]; then
+    echo
+    echo "Where do you watch your videos?"
+    echo "  1) Client/server: they're on this computer, and you watch them on other ones over the network"
+    echo "  2) Stand-alone workstation: right here"
+    while true; do
+      read -n1 -p "Pick one [$([[ "$setup" == server ]] && echo 1 || echo 2)]: " choice || choice=''; echo
+      case "$choice" in
+        '') ;;
+        1)  setup="server" ;;
+        2)  setup="workstation" ;;
+        *)  echo "It's 1 or 2. You can do this."; continue ;;
+      esac
+      break
+    done
+  fi
+  SetConfigValue "$conf" DRB_MEDIA_SETUP "$setup"
+}
+
+# Asks for the owner and group of the media files, creates the ones that don't exist, and saves them in
+# media-scripts.conf. The defaults are the saved ones, else the current user and users. install-dev.sh uses this too.
+SetupMediaOwner() {
+  local conf="${DRB_DATA%/}/media-scripts.conf" user group
+  user="$(GetMediaConfigValue DRB_MEDIA_USER)"
+  group="$(GetMediaConfigValue DRB_MEDIA_GROUP)"
+
+  [[ "$auto" == "yes" ]] || {
+    echo
+    echo "Your media files need an owner and a group. Press <enter> to keep it simple, or make up new ones (for example,"
+    echo "smbadmin and smbusers) if you're the paranoid type. We create whatever doesn't exist yet."
+  }
+  AskName DRB_MEDIA_USER "Which user should own your media files" "${user:-$(whoami)}"
+  AskName DRB_MEDIA_GROUP "Which group should they belong to" "${group:-users}"
+
+  if ! getent group "$DRB_MEDIA_GROUP" >/dev/null; then
+    sudo groupadd "$DRB_MEDIA_GROUP" || return 1
+    echo "Created the group $DRB_MEDIA_GROUP."
+  fi
+  if ! getent passwd "$DRB_MEDIA_USER" >/dev/null; then
+    # Nobody logs in to Linux as this user, so no home folder, shell or password
+    sudo useradd --system --gid "$DRB_MEDIA_GROUP" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$DRB_MEDIA_USER" || return 1
+    echo "Created the user $DRB_MEDIA_USER."
+  fi
+
+  SetConfigValue "$conf" DRB_MEDIA_USER "$DRB_MEDIA_USER"
+  SetConfigValue "$conf" DRB_MEDIA_GROUP "$DRB_MEDIA_GROUP"
+}
+
+SambaInstalled() {
+  [[ -x /usr/sbin/smbd ]] || command -v smbd >/dev/null
+}
+
+# Installs Samba, and offers to share the media repository. Not for a stand-alone workstation (AskMediaSetup). If Samba is there already, this does nothing at all. With -a
+# neither: a share needs a password, so somebody has to be there. install-dev.sh uses this too.
+SetupSamba() {
+  [[ "$(GetMediaConfigValue DRB_MEDIA_SETUP)" == workstation ]] && return 0
+  SambaInstalled && { echo "Samba is already installed, so we're keeping our hands off it."; return 0; }
+  if [[ "$auto" == "yes" ]]; then
+    echo "Samba (for playing your videos on other computers) was not installed, because it needs you to make up a password."
+    echo "Run the installer again without -a if you want it."
+    return 0
+  fi
+
+  echo
+  echo "Installing Samba, so that your workstations can get to your videos..."
+  sudo apt-get update -qq
+  if ! sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq samba acl >/dev/null || ! SambaInstalled; then
+    echo "Error: Samba could not be installed. Everything else still works, except playlists for other computers."
+    return 1
+  fi
+
+  local choice
+  echo "Samba is installed. We can share your media repository, $(GetMediaConfigValue DRB_MEDIA_REPO), with your Windows workstations (read-only)."
+  echo "Then findvideo can make playlists that play on them."
+  read -n1 -p "Do you want that (y/N)? " choice; echo
+  [[ "${choice,,}" == 'y' ]] || { echo "No share, then. Not our business what you do with your videos."; return 0; }
+  AddMediaShare
+}
+
+# Lets a user through to a folder: gives them the x permission (nothing else) on each parent folder that stops them, for
+# example a private home folder.
+# + $1 = the user
+# + $2 = the folder
+AllowPath() {
+  local dir="$2"
+  local -a parents=()
+  while [[ "$dir" != / ]]; do
+    dir="$(dirname "$dir")"
+    parents=("$dir" "${parents[@]}")
+  done
+  for dir in "${parents[@]}"; do
+    sudo -u "$1" test -x "$dir" && continue
+    sudo setfacl -m "u:$1:x" "$dir" && echo "Gave $1 permission to pass through $dir (not to look around in it)."
+  done
+}
+
+# Adds a read-only share of the media repository to smb.conf, with the comment that tells findvideo how clients see it
+# (see PlaylistHelp in playlist.sh), and saves the same mapping as DRB_MEDIA_MAP.
+# + $1 = the Samba configuration file (default: /etc/samba/smb.conf)
+AddMediaShare() {
+  local smbConf="${1:-/etc/samba/smb.conf}" conf="${DRB_DATA%/}/media-scripts.conf"
+  local repo user group name unc newConf i
+
+  # The saved settings: a new installation keeps the ones that were there
+  repo="$(GetMediaConfigValue DRB_MEDIA_REPO)"; repo="${repo%/}"
+  user="$(GetMediaConfigValue DRB_MEDIA_USER)"
+  group="$(GetMediaConfigValue DRB_MEDIA_GROUP)"
+  if [[ -z "$user" || -z "$group" ]] || ! getent passwd "$user" >/dev/null; then
+    echo "Error: Your media files have no owner (DRB_MEDIA_USER and DRB_MEDIA_GROUP in $conf). No share was added."
+    return 1
+  fi
+  if [[ -z "$repo" || "$repo" == *[%\\\"=]* || "$repo" == *$'\n'* ]]; then
+    echo "Error: Samba can't share a folder with that name: $repo. No share was added."
+    return 1
+  fi
+  mkdir -p "$repo" || return 1
+
+  # The share is named after the folder, without the characters that Windows and smb.conf don't like
+  name="$(basename "$repo" | tr -cd '[:alnum:] ._-')"
+  case "${name,,}" in '' | global | homes | printers | ipc | admin) name="Videos" ;; esac
+  if grep -qiE "^[[:space:]]*\[$name\]" "$smbConf"; then
+    echo "Error: $smbConf already has a share named $name. We left it alone."
+    return 1
+  fi
+  unc="\\\\$(hostname -s | tr '[:lower:]' '[:upper:]')\\$name"
+
+  # Debian's Samba logs an unknown user name in as a guest. Windows tries its own user name first, and gives up when it is
+  # a guest, so it might never ask for a password. With "never", Samba says no, and Windows asks.
+  # Test the new configuration before it replaces the old one.
+  newConf="$(mktemp)"
+  {
+    if grep -qiE '^[[:space:]]*map to guest[[:space:]]*=' "$smbConf"; then
+      sed -E 's/^([[:space:]]*map to guest[[:space:]]*=).*/\1 never/I' "$smbConf"
+    else
+      sed -E 's/^[[:space:]]*\[global\].*/&\n   map to guest = never/I' "$smbConf"
+    fi
+    echo
+    echo "# Your media repository, shared by the Dr. Bash installer. The next line tells findvideo how clients see the share:"
+    echo "# a UNC path, or the letter of the network drive if they all map it to the same one (# DriveLetter: Z)."
+    printf '# DriveLetter: %s\n' "$unc"
+    printf '[%s]\n' "$name"
+    printf '   path = %s\n' "$repo"
+    printf '   valid users = %s @%s\n' "$user" "$group"
+    printf '   read only = yes\n'
+  } > "$newConf"
+  if ! testparm -s "$newConf" >/dev/null 2>&1; then
+    echo "Error: Samba doesn't like the new share, so $smbConf stays as it was."
+    rm -f "$newConf"
+    return 1
+  fi
+  sudo cp "$smbConf" "$smbConf.before-drbash" && sudo tee "$smbConf" < "$newConf" >/dev/null || { rm -f "$newConf"; return 1; }
+  rm -f "$newConf"
+
+  # The folder, and what it links to if it is a link
+  AllowPath "$user" "$repo"
+  AllowPath "$user" "$(realpath "$repo")"
+  sudo -u "$user" test -r "$repo/" ||
+    echo "Warning: $user can't read $repo. Fix its permissions, or the share will look empty."
+
+  echo "Windows wants a password for the share. Make one up for $user (it's only for the share):"
+  for i in 1 2 3; do
+    sudo smbpasswd -a "$user" && break
+    (( i < 3 )) || echo "Still no password. Set it later with: sudo smbpasswd -a $user"
+  done
+  sudo systemctl restart smbd 2>/dev/null || sudo service smbd restart >/dev/null ||
+    echo "Warning: Samba did not restart. Try it yourself: sudo systemctl restart smbd"
+
+  # findvideo's u and l don't have to ask for the mapping. A mapping that the user made stays.
+  [[ "$(GetMediaConfigValue DRB_MEDIA_MAP)" ]] || SetConfigValue "$conf" DRB_MEDIA_MAP "$repo/=$unc"
+
+  echo
+  echo "Your videos are shared as $unc. Do this once on each Windows workstation:"
+  echo "  1. Open $unc in Windows Explorer."
+  echo "  2. Log in as $user, with the password you just made up."
+  echo "  3. Tick \"Remember my credentials\". Otherwise, playlists may not play after you restart Windows."
+  echo "Playlists go in $(GetMediaConfigValue DRB_MEDIA_PLAYLISTS). If Windows can't find the name, try the IP address of this computer."
 }
 
 # Sets auto (and mediaRepo) for -a, --auto, -q or --quiet, with an optional =REPO. Fails for any other argument.
@@ -441,7 +679,7 @@ DoInstall() {
 
   DoInstallCommon
   InstallGlobalConfig
-  MediaInstall && InstallMediaConfig
+  MediaInstall && { InstallMediaConfig; AskMediaSetup; SetupMediaOwner; }
   RemoveOldStartupFile
   RemoveRetiredFiles
 
@@ -466,6 +704,7 @@ DoInstall() {
   "$DRB_SRC/mkbinlink"
 
   InstallManpages
+  MediaInstall && SetupSamba
 
   ShowSalutation
 }
@@ -542,7 +781,8 @@ DoUninstall() {
   fi
 
   echo
-  echo "Not removed: .NET and the package repositories that the installer added (other programs may use them)."
+  echo "Not removed: .NET and the package repositories that the installer added (other programs may use them), Samba and its"
+  echo "share of your videos, and the user and group that own them."
   echo "After a developer installation (install-dev.sh), the drbash group and the group permissions of /usr/local and"
   echo "/usr/local/bin stay too."
   echo

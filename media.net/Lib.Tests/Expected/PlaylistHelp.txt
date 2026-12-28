@@ -38,6 +38,7 @@ To create the mapping, you need sudo permissions on this server.
 2. Scroll to the last section in the file where the shares are defined.
 3. On the line immediately above the share name (in square braces), add a comment:
 	# DriveLetter: [letter]
+   or, if your clients don't map drives: # DriveLetter: \\[server]\[share]
 4. Repeat for all volumes you have mapped
 
 [1;37mExample:[0m

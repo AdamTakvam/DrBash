@@ -27,7 +27,7 @@ export DRB_MEDIA_LIB="$REPO/media.lib" DRB_MEDIA_NET="$REPO/media.net" DRB_MEDIA
 mkdir -p "$DRB_MEDIA_REPO"
 
 # Load the installer's functions without running the installer
-eval "$(sed -n '/^WriteMediaList()/,/^}/p;/^InstallMediaConfig()/,/^}/p;/^MoveOldConfig()/,/^}/p;/^WarnOldDataExport()/,/^}/p;/^SetConfigDefault()/,/^}/p;/^InstallGlobalConfig()/,/^}/p;/^RemoveRetiredFiles()/,/^}/p;/^RemoveOldStartupFile()/,/^}/p;/^declare -r BASHRC_/p;/^declare -ra BASHRC_LOOP=(/,/^)/p' "$REPO/install.sh")"
+eval "$(sed -n '/^WriteMediaList()/,/^}/p;/^InstallMediaConfig()/,/^}/p;/^MoveOldConfig()/,/^}/p;/^WarnOldDataExport()/,/^}/p;/^SetConfigDefault()/,/^}/p;/^SetConfigValue()/,/^}/p;/^GetMediaConfigValue()/,/^)/p;/^AskName()/,/^}/p;/^AskMediaSetup()/,/^}/p;/^SetupMediaOwner()/,/^}/p;/^SambaInstalled()/,/^}/p;/^SetupSamba()/,/^}/p;/^AllowPath()/,/^}/p;/^AddMediaShare()/,/^}/p;/^InstallGlobalConfig()/,/^}/p;/^RemoveRetiredFiles()/,/^}/p;/^RemoveOldStartupFile()/,/^}/p;/^declare -r BASHRC_/p;/^declare -ra BASHRC_LOOP=(/,/^)/p' "$REPO/install.sh")"
 
 TAGFIXES_FILE="$DRB_DATA/media-fixtags-tagfixes.shdata"
 
@@ -134,6 +134,68 @@ ln -s "$old/src/media.shd/media-fixtitle.sh" "$old/bin/media-fixtitle"; ln -s "$
 ln -s /elsewhere/media-fixtags "$old/bin/media-fixtags"
 ( sudo() { "$@"; }; DRB_SRC="$old/src" DRB_BIN="$old/bin" MAN_DIR="$old/man" RemoveRetiredFiles )
 AssertEqual "media-fixtags mine|mine.sh|paste.1.gz" "$(ls "$old/bin" | paste -sd' ')|$(ls "$old/src/media.shd")|$(ls "$old/man/man1")"
+
+# ---------- Installer: the owner of the media files, and the Samba share ----------
+
+# Runs $2... with the settings in the throwaway home folder $1. Nothing touches the system: the fake sudo, getent and
+# testparm only write what they were asked to do to $1/calls. Only the user "old" and the group "oldgroup" exist.
+RunSamba() {
+  ( HOME="$1"; DRB_DATA="$1/.config/DrBash"; auto=''; shift
+    sudo() { echo "$*" >> "$HOME/calls"; case "$1" in cp | tee) "$@" ;; esac; }
+    getent() { [[ "$2" == old || "$2" == oldgroup ]] || grep -qsE "^(useradd|groupadd) .*$2\$" "$HOME/calls"; }
+    testparm() { [[ ! -e "$HOME/badconf" ]]; }
+    hostname() { echo "mediabox"; }
+    "$@" ) 2>&1
+}
+Setting() { ( source "$home/.config/DrBash/media-scripts.conf"; printf '%s' "${!1}" ); }
+
+SetTestName "The installer saves where the videos are played; Enter keeps it, and a workstation gets no Samba"
+home="$(mktemp -d -p "$TMP")"; RunInstallConfig "$home" Full
+r1="$(Setting DRB_MEDIA_SETUP)"
+RunSamba "$home" AskMediaSetup <<< "x2" >/dev/null; r2="$(Setting DRB_MEDIA_SETUP)"
+RunSamba "$home" AskMediaSetup <<< "" >/dev/null; r3="$(Setting DRB_MEDIA_SETUP)"
+NoSamba() { SambaInstalled() { false; }; SetupSamba; }
+RunSamba "$home" NoSamba <<< "y" >/dev/null; r4="$(cat "$home/calls" 2>/dev/null)"
+RunSamba "$home" AskMediaSetup <<< "1" >/dev/null
+AssertEqual "server|workstation|workstation||server|1" "$r1|$r2|$r3|$r4|$(Setting DRB_MEDIA_SETUP)|$(grep -c 'DRB_MEDIA_SETUP=' "$home/.config/DrBash/media-scripts.conf")"
+
+SetTestName "The installer creates the owner and group that don't exist, and saves them"
+home="$(mktemp -d -p "$TMP")"; RunInstallConfig "$home" Full
+RunSamba "$home" SetupMediaOwner <<< $'Bad Name\nsmbadmin\nsmbusers' >/dev/null
+AssertEqual "smbadmin|smbusers|groupadd useradd|1" "$(Setting DRB_MEDIA_USER)|$(Setting DRB_MEDIA_GROUP)|$(cut -d' ' -f1 "$home/calls" | paste -sd' ')|$(grep -c 'DRB_MEDIA_USER=' "$home/.config/DrBash/media-scripts.conf")"
+
+SetTestName "The installer doesn't create an owner and group that exist; Enter keeps the saved ones"
+: > "$home/calls"
+RunSamba "$home" SetupMediaOwner <<< $'old\noldgroup' >/dev/null
+RunSamba "$home" SetupMediaOwner <<< $'\n' >/dev/null
+AssertEqual "old|oldgroup|" "$(Setting DRB_MEDIA_USER)|$(Setting DRB_MEDIA_GROUP)|$(cat "$home/calls")"
+
+SetTestName "The installer leaves an installed Samba alone"
+WithSamba() { SambaInstalled() { true; }; SetupSamba; }
+RunSamba "$home" WithSamba <<< "y" >/dev/null
+AssertEqual "" "$(cat "$home/calls")"
+
+SetTestName "The media share is read-only, and its comment and DRB_MEDIA_MAP have the UNC path"
+mkdir "$home/My Videos"; echo "[global]" > "$home/smb.conf"
+SetConfigValue "$home/.config/DrBash/media-scripts.conf" DRB_MEDIA_REPO "$home/My Videos"
+RunSamba "$home" AddMediaShare "$home/smb.conf" >/dev/null
+AssertEqual "[global]|   map to guest = never|# DriveLetter: \\\\MEDIABOX\\My Videos|[My Videos]|   path = $home/My Videos|   valid users = old @oldgroup|   read only = yes|$home/My Videos/=\\\\MEDIABOX\\My Videos" \
+  "$(grep -E '^(\[|# Drive|  )' "$home/smb.conf" | paste -sd'|')|$(Setting DRB_MEDIA_MAP)"
+
+SetTestName "playlist.sh reads the UNC path from the comment"
+AssertEqual "\\\\MEDIABOX\\My Videos\\sub\\a.mp4" "$(source "$REPO/media.lib/playlist.sh"
+  eval "$(declare -f _GetShareMap | sed "s|/etc/samba/smb.conf|$home/smb.conf|")"
+  declare -A map; _GetShareMap map >/dev/null; GetWinPath map "$home/My Videos/sub/a.mp4")"
+
+SetTestName "No second share with the same name, none without an owner, and none that Samba rejects"
+before="$(cat "$home/smb.conf")"
+RunSamba "$home" AddMediaShare "$home/smb.conf" >/dev/null; r1=$?
+echo "[global]" > "$home/smb2.conf"; touch "$home/badconf"
+RunSamba "$home" AddMediaShare "$home/smb2.conf" >/dev/null; r2=$?
+rm "$home/badconf"; SetConfigValue "$home/.config/DrBash/media-scripts.conf" DRB_MEDIA_USER ""
+: > "$home/calls"
+RunSamba "$home" AddMediaShare "$home/smb2.conf" >/dev/null; r3=$?
+AssertEqual "1 1 1|$before|[global]|" "$r1 $r2 $r3|$(cat "$home/smb.conf")|$(cat "$home/smb2.conf")|$(cat "$home/calls")"
 
 # ---------- Installer: media data files ----------
 

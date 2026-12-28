@@ -34,6 +34,7 @@ declare -rg _MEDIA_STAGING_DEF="$_MEDIA_REPO_DEF/Staging"
 declare -rg _MEDIA_EXTS_DEF='mp4 avi'
 declare -rg _MEDIA_COMPACT_DEF=true
 declare -rg _MEDIA_REPOSEARCH_DEF=true
+declare -rg _MEDIA_SETUP_DEF=server      # server = the videos play on other computers; workstation = on this one
 declare -rg _MEDIA_PLAYLISTS_DEF='~/Videos/Playlists'
 
 # The user to save new media files under

@@ -143,6 +143,18 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
      .conf file does not have; the only value the installer changes is DRB_EDITION. `RemoveOldStartupFile` deletes the
      ~/.bashrc.d/drbash.sh of earlier installers. The uninstaller never edits ~/.bashrc.
      InstallManpages copies NAME.N.gz from the top folder, lib/ and *.shd/ (media.shd only with media) to manN.
+   - Media owner and Samba (the owner, 2026-12-28; `SetupMediaOwner`, `SetupSamba`, `AddMediaShare` in install.sh, both
+     installers): asks for DRB_MEDIA_USER/GROUP, creates only what does not exist (system user, nologin), saves them. Samba
+     already installed: never touch it. Else install it and offer a share of DRB_MEDIA_REPO: always read-only, with a UNC path
+     in the `# DriveLetter:` comment and in DRB_MEDIA_MAP, so findvideo asks nothing. -a skips Samba (it needs a password).
+     `AllowPath` gives the owner an x ACL on private parent folders (a 700 home). smb.conf is checked with testparm first,
+     and kept as smb.conf.before-drbash. `_GetShareMap`/`GetShareMap` accept a UNC path or URL in the comment.
+     The share also sets `map to guest = never`: with Debian's `bad user`, Windows (which tries its own user name first) becomes
+     a guest and may never ask for a password. Windows logs in once per server; the user must save the password in Explorer.
+   - DRB_MEDIA_SETUP=server|workstation (the owner, 2026-12-28; `AskMediaSetup`; default server, -a keeps the saved one): where
+     the videos are played. A workstation gets no Samba. Nothing else reads it yet; the owner's example for later is a
+     playlist with local paths for VLC or mpv.
+     Tested in a debian:13 container with smbclient. The uninstaller leaves Samba, the share, the user and the group.
    - Settings folder (the owner, 2026-12-27): DRB_DATA is ~/.config/DrBash (was ~/.DrBash; everything in it moved, literal
      path, not XDG_CONFIG_HOME). `MoveOldConfig` (install.sh, both installers) moves an old folder if the new one does not
      exist; `WarnOldDataExport` reports a ~/.bashrc that still sets the old path. The scripts have no fallback to ~/.DrBash.

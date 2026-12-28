@@ -33,6 +33,7 @@ PlaylistHelp() {
   Log "2. Scroll to the last section in the file where the shares are defined."
   Log "3. On the line immediately above the share name (in square braces), add a comment:"
   Log "\t# DriveLetter: [letter]"
+  LogLiteral "   or, if your clients don't map drives: # DriveLetter: \\\\[server]\\[share]"
   Log "4. Repeat for all volumes you have mapped"
   Log
   LogHeader "Example:"
@@ -57,8 +58,10 @@ _GetShareMap() {
     # Step 1: Parse smb.conf
     currentDrive=""
     while IFS=$'\n' read -r line; do
-      if [[ "$line" =~ ^#\ DriveLetter:\ ([A-Z]) ]]; then
-        LogVerbose "Found drive letter in $confFile: ${BASH_REMATCH[1]}"
+      # A UNC path (\\server\share) or a URL, else a drive letter
+      if [[ "$line" =~ ^#\ DriveLetter:\ (\\\\.*[^[:space:]]|[A-Za-z][A-Za-z0-9+.-]*://.*[^[:space:]]) ]] \
+        || [[ "$line" =~ ^#\ DriveLetter:\ ([A-Z]) ]]; then
+        LogVerbose -l "Found drive letter in $confFile: ${BASH_REMATCH[1]}"
         currentDrive="${BASH_REMATCH[1]}"
       elif [[ "$line" =~ ^[[:space:]]*path[[:space:]]*=[[:space:]]*(.*) ]]; then
         LogVerbose "Found path in $confFile: ${BASH_REMATCH[1]}"
@@ -69,7 +72,7 @@ _GetShareMap() {
     done < "$confFile"
   
     for path in "${!pathMap[@]}"; do
-      Log "Drive Mapping: ${pathMap["$path"]} = $path"
+      Log -l "Drive Mapping: ${pathMap["$path"]} = $path"
     done
   fi
 

@@ -34,6 +34,8 @@ Basically, I'm just one guy and it's really late in the game to be writing a bet
 * Unzip the downloaded file
 * Run `./install`
 ** The installer asks whether you want the media management module, because it's huge and complex. `./install -M` says no for you.
+** If you say yes, it asks whether you watch your videos on other computers (client/server) or right there (stand-alone workstation). A workstation doesn't get the Samba part below.
+** It also asks which user and group should own your media files (and creates them if they don't exist). If you don't have Samba, it installs it and offers to share your media repository, read-only, so that your Windows workstations can play the playlists that findvideo makes. If you already have Samba, it doesn't touch it.
 ** Hate questions? `./install -a` (or `--auto`, `-q`, `--quiet`) answers all of them for you: media module, `~/Videos` as your media repository, and the lines in your ~/.bashrc. `./install -a=PATH` uses PATH as your media repository instead. Add `-M` and you get no media module, still no questions.
 * Follow any additional instructions that the installer may provide
 ** Primarily: your settings and environment variables are in `~/.config/DrBash/*.conf`, and your ~/.bashrc needs a few lines that read those files. The installer offers to add them, or you can do that sort of thing wherever you like.
@@ -252,10 +254,11 @@ The media settings go in `$DRB_DATA/media-scripts.conf`. The installer writes on
 * DRB_MEDIA_REPO - This is your main media repository. Default: `~/Videos`
 * DRB_MEDIA_STAGING - Where new media lands before it's processed. Default: `<repo>/Staging`
 * DRB_MEDIA_EXTS - File extensions that should be considered media files. media-fixname and media-merge leave every other file alone (media-fixname still offers to delete files that match its deletion patterns). Case doesn't matter. Default: `mp4 avi`
-* DRB_MEDIA_PLAYLISTS - Where playlists are saved. Default: `~/Videos/Playlists`
-* DRB_MEDIA_MAP - Maps local paths to the paths your client machines use, for playlists.
+* DRB_MEDIA_PLAYLISTS - Where playlists are saved. Default: `~/Videos/Playlists`. The installer sets it to `Playlists` in your media repository, so that your workstations can get to them.
+* DRB_MEDIA_MAP - Maps local paths to the paths your client machines use, for playlists. If the installer made a share for you, it sets this to the share's UNC path (`\\SERVER\Videos`). If your workstations map the share to a drive letter, change it to that.
 * DRB_MEDIA_COMPACT, DRB_MEDIA_REPOSEARCH - Behavior toggles (true/false). Default: `true`
-* DRB_MEDIA_USER, DRB_MEDIA_GROUP - This is only if you decide to use the permissions script (setperms), which you probably won't. Defaults: you and `users`.
+* DRB_MEDIA_SETUP - Where you watch your videos: `server` (on other computers, over the network) or `workstation` (on this one). So far, only the installer looks at it: a workstation doesn't get Samba. Change it whenever your setup changes. Default: `server`
+* DRB_MEDIA_USER, DRB_MEDIA_GROUP - The owner and group that process-media and the permissions script (setperms) give your media files. The installer asks for them. Defaults: you and `users`.
 
 # Configuration Files
 These are located in `$DRB_DATA`. You can open any of them in your editor with `drbashctl`.

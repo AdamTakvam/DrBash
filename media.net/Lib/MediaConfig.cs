@@ -38,6 +38,7 @@ namespace DrMedia.Lib
                 ["DRB_MEDIA_EXTS"] = "mp4 avi",
                 ["DRB_MEDIA_COMPACT"] = "true",
                 ["DRB_MEDIA_REPOSEARCH"] = "true",
+                ["DRB_MEDIA_SETUP"] = "server",
                 ["DRB_MEDIA_PLAYLISTS"] = repo + "/Playlists",
             });
         }

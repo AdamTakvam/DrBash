@@ -23,7 +23,7 @@ namespace DrMedia.Lib
 
         private const string Ext = "m3u8";
 
-        private static readonly Regex DriveLetterLine = new Regex(@"^# DriveLetter: ([A-Z])", RegexOptions.CultureInvariant);
+        private static readonly Regex DriveLetterLine = new Regex(@"^# DriveLetter: (\\\\.*\S|[A-Za-z][A-Za-z0-9+.-]*://.*\S|[A-Z])", RegexOptions.CultureInvariant);
         private static readonly Regex PathLine = new Regex(@"^\s*path\s*=\s*(.*)$", RegexOptions.CultureInvariant);
         private static readonly Regex UrlRoot = new Regex(@"^[A-Za-z][A-Za-z0-9+.-]*://", RegexOptions.CultureInvariant);
         private static readonly Regex DriveRoot = new Regex(@"^([A-Za-z]):?\\?$", RegexOptions.CultureInvariant);
@@ -106,6 +106,7 @@ namespace DrMedia.Lib
             _log.Log("2. Scroll to the last section in the file where the shares are defined.");
             _log.Log("3. On the line immediately above the share name (in square braces), add a comment:");
             _log.Log("\t# DriveLetter: [letter]");
+            _log.Log("   or, if your clients don't map drives: # DriveLetter: \\\\[server]\\[share]");
             _log.Log("4. Repeat for all volumes you have mapped");
             _log.Log();
             _log.LogHeader("Example:");
@@ -119,7 +120,8 @@ namespace DrMedia.Lib
         }
 
         /// <summary>
-        /// Reads the drive letters of the Samba shares: a "# DriveLetter: Z" comment applies to the next "path =" line.
+        /// Reads the client paths of the Samba shares: a "# DriveLetter: Z" comment applies to the next "path =" line. In place
+        /// of the drive letter, it can have a UNC path (\\server\share) or a URL.
         /// Writes each mapping. Bash: _GetShareMap.
         /// </summary>
         /// <remarks>Bash bug fixed: spaces at the end of a path line were part of the path.</remarks>

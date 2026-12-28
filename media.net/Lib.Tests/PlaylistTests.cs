@@ -218,6 +218,17 @@ namespace DrMedia.Lib.Tests
             Assert.Empty(map);
         }
 
+        [Theory]
+        [InlineData("\\\\SERVER\\My Videos")]
+        [InlineData("https://server/videos/")]
+        public void GetShareMap_UncPathOrUrl(string root)
+        {
+            string conf = WriteSmbConf("# DriveLetter: " + root + "  \n[media]\npath = /var/media\n");
+            var map = new Dictionary<string, string>();
+            Assert.Equal(0, NewPlaylist(conf).GetShareMap(map));
+            Assert.Equal(new Dictionary<string, string> { ["/var/media"] = root }, map);
+        }
+
         [Fact]
         public void GetShareMap_NoComments_Returns1()
         {
