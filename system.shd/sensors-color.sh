@@ -2,7 +2,7 @@
 
 set -eo pipefail
 
-source "${DRB_LIB:-/usr/local/lib}/drbash.sh"
+source "${DRB_LIB}/drbash.sh"
 declare -r APPNAME="sensors-color"
 
 Require lm-sensors
@@ -11,17 +11,18 @@ Help() {
   tabs 4
   Log "Displays the output of 'sensors', and NVIDIA GPU data from 'nvidia-smi' if it is installed. Readings are color-coded to show which sensors need attention."
   Log
+  Log "$(Header "Usage:") $APPNAME [OPTS]"
+  Log
+  Log "$(Header "OPTS:")"
+  LogTable "\t-a\tAlarm: Only display if a reading is in its high or critical ranges.
+  $(LogParamsHelp)"
+  Log
   LogTable \
 "\tNo Color\t=\tThe reading is within the normal operating range.
 \t$(ColorText YELLOW Yellow)\t=\tA temperature is at or above its high limit and should be reduced.
 \t$(ColorText LRED Red)\t=\tA temperature is at or above its critical limit, or the chip reports ALARM. Fix this immediately to prevent permanent hardware damage."
   Log
   Log "Exit status: 0 = normal, 1 = high, 2 = critical or ALARM."
-  Log
-  Log "$(Header "Usage:") $APPNAME [OPTS]"
-  Log
-  Log "$(Header "OPTS:")"
-  LogParamsHelp
   Log
 }
 
@@ -121,6 +122,8 @@ while IFS=$'\t' read -r status text; do
   output+="$text"$'\n'
 done < <(echo "$sensorData" | ClassifyLines)
 
-Log "${output%$'\n'}"
+if [[ "$1" != "-a" || $worst != 0 ]]; then
+  Log "${output%$'\n'}"
+fi
 
 exit $worst

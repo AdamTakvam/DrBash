@@ -106,7 +106,7 @@ ValidatePlatform
 ValidateDistro
 ValidateBash
 
-DRB_LIB="${DRB_LIB:-/usr/local/lib}"
+DRB_LIB="${DRB_LIB:-/usr/local/DrBash/lib}"
 
 # GetParamName(), GetParamValue(), ParseParams(), =(), etc
 source "$DRB_LIB/cli.sh"
