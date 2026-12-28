@@ -192,7 +192,7 @@ done                                    	# ***
 ### additional custom login actions
 if [[ -d "$HOME/.bashrc.d" ]]; then
   for script in "$HOME"/.bashrc.d/*.sh; do
-    [[ -x "$script" ]] && env "$script"
+    [[ -r "$script" ]] && source "$script"
   done
 fi
 
