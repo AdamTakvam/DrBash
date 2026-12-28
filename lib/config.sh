@@ -204,7 +204,7 @@ ConfigSet() {
     [[ -r "$_config_file" && -w "$_config_file" ]] || return 2
 
     local _in_file=
-    grep -q "^${_var_name}=" "$_config_file" && _in_file=1
+    grep -qE "^[[:space:]]*(export[[:space:]]+)?${_var_name}=" "$_config_file" && _in_file=1
     [[ "$_in_file" ]] || VariableExists "_${_var_name#DRB_}_DEF" || return 3
   fi
 
@@ -223,7 +223,7 @@ ConfigSet() {
     local _sed_line="${_line//\\/\\\\}"     # Escape what's special in a sed replacement: \ & |
     _sed_line="${_sed_line//&/\\&}"
     _sed_line="${_sed_line//|/\\|}"
-    sed -i.bak "s|^${_var_name}=.*$|${_sed_line}|" "$_config_file" || return 2
+    sed -i.bak -E "s|^([[:space:]]*(export[[:space:]]+)?)${_var_name}=.*$|\1${_sed_line}|" "$_config_file" || return 2
   else
     printf '%s\n' "$_line" >> "$_config_file" || return 2
   fi

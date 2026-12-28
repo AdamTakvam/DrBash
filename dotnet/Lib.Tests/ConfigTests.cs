@@ -256,6 +256,14 @@ namespace DrDotNet.Lib.Tests
         }
 
         [Fact]
+        public void ConfigSet_ChangesAnExportLineInPlace()
+        {
+            Config config = Load("export DRB_LOG_COLOR=\"yes\"\nexport DRB_LOG_COLOR_X=1\n");
+            Assert.Equal(ConfigSetResult.Set, config.ConfigSet("LOG_COLOR", "no"));
+            Assert.Equal("export DRB_LOG_COLOR=no\nexport DRB_LOG_COLOR_X=1\n", File.ReadAllText(GlobalConf));
+        }
+
+        [Fact]
         public void ConfigSet_AppendsAKnownSettingThatIsMissingFromTheFile()
         {
             Config config = Load("DRB_LOG_COLOR=yes");

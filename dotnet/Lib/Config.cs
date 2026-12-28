@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using DrDotNet.Lib.Log;
 
 namespace DrDotNet.Lib
@@ -322,6 +323,8 @@ namespace DrDotNet.Lib
             string? file = null;
             bool inFile = false;
             string[] lines = new string[0];
+            // The installer writes "export NAME=value"
+            var assignment = new Regex(@"^\s*(?:export\s+)?(?=" + Regex.Escape(fullName) + "=)", RegexOptions.CultureInvariant);
             if (!temporary)
             {
                 ConfigSetResult found = GetConfigFile(fullName, out file);
@@ -331,7 +334,7 @@ namespace DrDotNet.Lib
                     return ConfigSetResult.FileError;
 
                 lines = File.ReadAllText(file!).Split('\n');
-                inFile = Array.Exists(lines, line => line.StartsWith(fullName + "=", StringComparison.Ordinal));
+                inFile = Array.Exists(lines, assignment.IsMatch);
                 if (!inFile && !_defaults.ContainsKey(fullName))
                     return ConfigSetResult.Unknown;
             }
@@ -349,8 +352,9 @@ namespace DrDotNet.Lib
                     File.Copy(file!, file + ".bak", overwrite: true);
                     for (int i = 0; i < lines.Length; i++)
                     {
-                        if (lines[i].StartsWith(fullName + "=", StringComparison.Ordinal))
-                            lines[i] = newLine;
+                        Match prefix = assignment.Match(lines[i]);
+                        if (prefix.Success)
+                            lines[i] = prefix.Value + newLine;
                     }
                     File.WriteAllText(file!, string.Join("\n", lines));
                 }

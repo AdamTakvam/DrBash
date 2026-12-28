@@ -134,6 +134,13 @@ ConfigSet LOG_TIMESTAMPS 'a b|c&d\e'
 ( source "$GLOBAL_CONFIG_FILE"; printf '%s' "$DRB_LOG_TIMESTAMPS" ) > "$DRB_DATA/out"
 AssertEqual 'a b|c&d\e' "$(cat "$DRB_DATA/out")"
 
+SetTestName "ConfigSet changes an export line in place, and keeps the export"
+printf '%s\n' 'export DRB_LOG_COLOR="yes"' 'export DRB_LOG_COLOR_X=1' > "$DRB_DATA/keep.conf"
+cp "$GLOBAL_CONFIG_FILE" "$DRB_DATA/saved.conf"; cp "$DRB_DATA/keep.conf" "$GLOBAL_CONFIG_FILE"; source "$GLOBAL_CONFIG_FILE"
+ConfigSet LOG_COLOR no
+AssertEqual "0 export DRB_LOG_COLOR=no|export DRB_LOG_COLOR_X=1" "$? $(paste -sd'|' "$GLOBAL_CONFIG_FILE")"
+cp "$DRB_DATA/saved.conf" "$GLOBAL_CONFIG_FILE"
+
 SetTestName "ConfigSet unknown setting returns 3"
 ConfigSet LOG_BOGUS 1
 AssertEqual "3 " "$? ${DRB_LOG_BOGUS}"
