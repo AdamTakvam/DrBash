@@ -46,8 +46,8 @@ IsPipedDataParam() {
 # - retVal = 0: Parameter is a flag or named parameter | 1 : Parameter is empty or standalone
 GetParamName() {
   if IsFlagParam "$1" || IsNamedParam "$1"; then
-    _arg="${1##*-}"
-    printf "%s" "${_arg%%=*}"  
+    local _arg="${1%%=*}"       # The value can have a - or a = in it
+    printf "%s" "${_arg##*-}"
     return 0
   else
     return 1
@@ -67,7 +67,7 @@ GetParamName() {
 # - retVal = 0: Parameter is a named parameter | 1 : Parameter is anything else
 GetParamValue() {
   if IsNamedParam "$1"; then
-    printf "%s" "${1##*=}"
+    printf "%s" "${1#*=}"
     return 0
   else
     return 1

@@ -41,6 +41,9 @@ AssertEqual '' "$(GetParamName anonParam)"
 SetSubtestName 'GetParamValue -v' 'a'
 AssertEqual '' "$(GetParamValue -v)"
 
+SetSubtestName 'GetParamName/GetParamValue: - and = in the value' 'e'
+AssertEqual 'd - d /a-b=c ab x-y' "$(GetParamName -d=-) $(GetParamValue -d=-) $(GetParamName -d=/a-b=c) $(GetParamValue -d=/a-b=c) $(GetParamName --ab=x-y) $(GetParamValue --ab=x-y)"
+
 SetSubtestName 'GetParamValue -v=' 'b'
 AssertEqual '' "$(GetParamValue -v=)"
 
