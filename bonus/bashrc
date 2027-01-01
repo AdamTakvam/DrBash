@@ -42,9 +42,9 @@ PATH+=":$HOME/.local/bin"
 export ANTHROPIC_API_KEY=''
 
 ### Dr. Bash environment variables. 
-for conf in "$HOME/.config/DrBash"/*.conf; do
-  [[ -r "$conf" ]] && source "$conf"
-done
+for conf in "$HOME/.config/DrBash"/*.conf; do		# ***
+  [[ -r "$conf" ]] && source "$conf"			# ***
+done							# ***
 
 # Add DR. Bash bin directory to PATH
 [[ "$PATH" =~ $DRB_BIN ]] || PATH+=":$DRB_BIN"		# ***
