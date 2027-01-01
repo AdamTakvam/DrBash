@@ -151,10 +151,13 @@ Bash uses `read -e` (readline) with `set -o vi`, a private history (up/down), an
      and kept as smb.conf.before-drbash. `_GetShareMap`/`GetShareMap` accept a UNC path or URL in the comment.
      The share also sets `map to guest = never`: with Debian's `bad user`, Windows (which tries its own user name first) becomes
      a guest and may never ask for a password. Windows logs in once per server; the user must save the password in Explorer.
-   - DRB_MEDIA_SETUP=server|workstation (the owner, 2026-12-28; `AskMediaSetup`; default server, -a keeps the saved one): where
-     the videos are played. A workstation gets no Samba. Nothing else reads it yet; the owner's example for later is a
-     playlist with local paths for VLC or mpv.
      Tested in a debian:13 container with smbclient. The uninstaller leaves Samba, the share, the user and the group.
+   - DRB_MEDIA_SETUP=server|workstation|both (the owner, 2026-12-28 and 2027-01-01; `AskMediaSetup`; default server, -a keeps the
+     saved one): where the videos are played. A workstation gets no Samba. findvideo `l` (both versions): server = client paths,
+     workstation = local paths (`CreateLocalPlaylist`: LF, no BOM), both = TITLE.local.m3u8 and TITLE.m3u8; a mapping on the
+     command line always means another computer. `v [#...]` (`WatchMedia`) plays the results with DRB_MEDIA_PLAYER (a command
+     with parameters, default xdg-open), detached with setsid; several files as $XDG_RUNTIME_DIR/findvideo.m3u8.
+   - Fixed in Bash 2027-01-01: GetParamName/GetParamValue with a - or = in the value (`-d=-`): plain `l` never worked.
    - Settings folder (the owner, 2026-12-27): DRB_DATA is ~/.config/DrBash (was ~/.DrBash; everything in it moved, literal
      path, not XDG_CONFIG_HOME). `MoveOldConfig` (install.sh, both installers) moves an old folder if the new one does not
      exist; `WarnOldDataExport` reports a ~/.bashrc that still sets the old path. The scripts have no fallback to ~/.DrBash.

@@ -156,8 +156,10 @@ RunSamba "$home" AskMediaSetup <<< "x2" >/dev/null; r2="$(Setting DRB_MEDIA_SETU
 RunSamba "$home" AskMediaSetup <<< "" >/dev/null; r3="$(Setting DRB_MEDIA_SETUP)"
 NoSamba() { SambaInstalled() { false; }; SetupSamba; }
 RunSamba "$home" NoSamba <<< "y" >/dev/null; r4="$(cat "$home/calls" 2>/dev/null)"
+RunSamba "$home" AskMediaSetup <<< "3" >/dev/null; r4+="$(Setting DRB_MEDIA_SETUP)"
+RunSamba "$home" AskMediaSetup <<< "" >/dev/null; r4+=" $(Setting DRB_MEDIA_SETUP)"
 RunSamba "$home" AskMediaSetup <<< "1" >/dev/null
-AssertEqual "server|workstation|workstation||server|1" "$r1|$r2|$r3|$r4|$(Setting DRB_MEDIA_SETUP)|$(grep -c 'DRB_MEDIA_SETUP=' "$home/.config/DrBash/media-scripts.conf")"
+AssertEqual "server|workstation|workstation|both both|server|1" "$r1|$r2|$r3|$r4|$(Setting DRB_MEDIA_SETUP)|$(grep -c 'DRB_MEDIA_SETUP=' "$home/.config/DrBash/media-scripts.conf")"
 
 SetTestName "The installer creates the owner and group that don't exist, and saves them"
 home="$(mktemp -d -p "$TMP")"; RunInstallConfig "$home" Full
@@ -851,6 +853,52 @@ NewArchive; NewMediaDir "untouched movie [720p].mp4"
 touch "$ARCHIVE/the movie [favorite 720p].mp4" "$ARCHIVE/the other movie [favorite 720p].mp4"
 RunCmd $'s movie\nn 0\nyq\n' findvideo
 AssertEqual "The Movie [fav 720p].mp4|the other movie [favorite 720p].mp4|untouched movie [720p].mp4" "$(LC_ALL=C ls "$ARCHIVE" | paste -sd'|')|$(ls)"
+
+# ---------- findvideo: playlists for this computer, and watching ----------
+
+# A player that only writes down what it was asked to play, and the contents if it is a playlist
+printf '%s\n' '#!/bin/bash' 'printf "%s|" "$@" > "$0.tmp"; [[ "${!#}" == *.m3u8 ]] && paste -sd"|" "${!#}" >> "$0.tmp"; mv "$0.tmp" "$0.log"' > "$TMP/player"
+chmod +x "$TMP/player"
+# Runs findvideo with the input $1 and the variables $2...; what the player got is in $PLAYED
+RunWatch() {
+  local input="$1" i; shift
+  rm -f "$TMP/player.log"; PLAYED=''
+  ( unset DISPLAY WAYLAND_DISPLAY DRB_MEDIA_MAP; export DRB_MEDIA_PLAYLISTS="$TMP/lists" XDG_RUNTIME_DIR="$TMP/run" "$@"
+    RunCmd "$input" findvideo; printf '%s' "$OUT" ) > "$TMP/watch.out" 2>&1
+  OUT="$(cat "$TMP/watch.out")"
+  [[ "$*" == *DISPLAY=* ]] || return
+  for i in {1..50}; do [[ -e "$TMP/player.log" ]] && break; sleep 0.1; done
+  PLAYED="$(cat "$TMP/player.log" 2>/dev/null)"
+}
+mkdir -p "$TMP/run"
+NewArchive; NewMediaDir; touch "$ARCHIVE/movie a.mp4" "$ARCHIVE/movie b.mp4"
+
+SetTestName "findvideo l on a workstation makes a playlist of local paths"
+/bin/rm -rf "$TMP/lists"; RunWatch $'s movie\nl\nq\n' DRB_MEDIA_SETUP=workstation
+AssertEqual "movie.m3u8|#EXTM3U|$ARCHIVE/movie a.mp4|$ARCHIVE/movie b.mp4" "$(ls "$TMP/lists")|$(paste -sd'|' "$TMP/lists/movie.m3u8")"
+
+SetTestName "findvideo l makes one playlist for here and one for elsewhere if the setup is both"
+/bin/rm -rf "$TMP/lists"; RunWatch $'s movie\nl\nq\n' DRB_MEDIA_SETUP=both DRB_MEDIA_MAP="$ARCHIVE=https://me/v"
+AssertEqual "movie.local.m3u8 movie.m3u8|$ARCHIVE/movie b.mp4|https://me/v/movie b.mp4" \
+  "$(LC_ALL=C ls "$TMP/lists" | paste -sd' ')|$(tail -n1 "$TMP/lists/movie.local.m3u8")|$(tail -n1 "$TMP/lists/movie.m3u8" | tr -d '\r')"
+
+SetTestName "findvideo l with a mapping is for another computer, also on a workstation"
+/bin/rm -rf "$TMP/lists"; RunWatch $'s movie\nl x '"$ARCHIVE"$'=https://me/v\nq\n' DRB_MEDIA_SETUP=workstation
+AssertEqual "x.m3u8|https://me/v/movie b.mp4" "$(ls "$TMP/lists")|$(tail -n1 "$TMP/lists/x.m3u8" | tr -d '\r')"
+
+SetTestName "findvideo v # plays one file, with the player's own parameters"
+RunWatch $'s movie\nv 1\nq\n' DISPLAY=:9 DRB_MEDIA_PLAYER="$TMP/player --fs"
+AssertEqual "--fs|$ARCHIVE/movie b.mp4|" "$PLAYED"
+
+SetTestName "findvideo v plays all results as a playlist"
+RunWatch $'s movie\nv\nq\n' DISPLAY=:9 DRB_MEDIA_PLAYER="$TMP/player"
+AssertEqual "$TMP/run/findvideo.m3u8|#EXTM3U|$ARCHIVE/movie a.mp4|$ARCHIVE/movie b.mp4" "$PLAYED"
+
+SetTestName "findvideo v without a screen or a player says so"
+RunWatch $'s movie\nv\nq\n' DRB_MEDIA_PLAYER="$TMP/player"; r1="$(grep -c "no screen here" <<< "$OUT")"
+touch "$TMP/player.log"
+( export DISPLAY=:9 DRB_MEDIA_PLAYER=no-such-player; RunCmd $'s movie\nv\nq\n' findvideo; printf '%s' "$OUT" ) > "$TMP/watch.out" 2>&1
+AssertEqual "1|1" "$r1|$(grep -c 'no-such-player is not installed' "$TMP/watch.out")"
 
 # ---------- drbashctl: word lists ----------
 

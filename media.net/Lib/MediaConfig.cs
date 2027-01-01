@@ -13,6 +13,15 @@ namespace DrMedia.Lib
     /// </summary>
     public sealed class MediaConfig
     {
+        /// <summary>A <see cref="Setup"/>: the videos are played on other computers.</summary>
+        public const string SetupServer = "server";
+
+        /// <summary>A <see cref="Setup"/>: the videos are played on this computer.</summary>
+        public const string SetupWorkstation = "workstation";
+
+        /// <summary>A <see cref="Setup"/>: the videos are played on this computer and on other ones.</summary>
+        public const string SetupBoth = "both";
+
         private readonly Config _config;
         private readonly Logger _log;
 
@@ -38,7 +47,8 @@ namespace DrMedia.Lib
                 ["DRB_MEDIA_EXTS"] = "mp4 avi",
                 ["DRB_MEDIA_COMPACT"] = "true",
                 ["DRB_MEDIA_REPOSEARCH"] = "true",
-                ["DRB_MEDIA_SETUP"] = "server",
+                ["DRB_MEDIA_SETUP"] = SetupServer,
+                ["DRB_MEDIA_PLAYER"] = "xdg-open",
                 ["DRB_MEDIA_PLAYLISTS"] = repo + "/Playlists",
             });
         }
@@ -76,6 +86,22 @@ namespace DrMedia.Lib
 
         /// <summary>True if findvideo searches the repository, not the current directory. Bash: ConfigGet_MEDIA_REPOSEARCH.</summary>
         public bool RepoSearch => Config.ConfigEvalBool(_config.ConfigGet("MEDIA_REPOSEARCH")) == true;
+
+        /// <summary>
+        /// Where the videos are played: <see cref="SetupServer"/>, <see cref="SetupWorkstation"/> or <see cref="SetupBoth"/>.
+        /// Any other value is server. Bash: ConfigGet_MEDIA_SETUP.
+        /// </summary>
+        public string Setup
+        {
+            get
+            {
+                string setup = _config.ConfigGet("MEDIA_SETUP").ToLowerInvariant();
+                return setup == SetupWorkstation || setup == SetupBoth ? setup : SetupServer;
+            }
+        }
+
+        /// <summary>The command that plays videos on this computer. It can have parameters (mpv --fs). Bash: ConfigGet_MEDIA_PLAYER.</summary>
+        public string Player => _config.ConfigGet("MEDIA_PLAYER");
 
         /// <summary>
         /// The client path mapping for playlists: PATH=DRIVE_LETTER|UNC|URL. Bash: ConfigGet_MEDIA_MAP.

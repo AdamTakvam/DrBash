@@ -22,11 +22,12 @@ Help() {
   echo "~/.bashrc needs a few lines to read them: we offer to add them (-a adds them without asking). We never touch your"
   echo "~/.bashrc otherwise."
   echo
-  echo "With the media module, the installer asks whether you watch your videos on other computers (client/server) or on this"
-  echo "one (stand-alone workstation: no Samba, so ignore what we say about it below). It also asks which user and group own your media files, and creates them if they don't"
-  echo "exist. If you don't have Samba yet, it installs it and offers to share your videos with your Windows workstations, so"
-  echo "that they can play the playlists findvideo makes. If you do have Samba, we don't touch it. With -a, the owner is you"
-  echo "(or whatever you chose before), and Samba is skipped, because a share needs a password."
+  echo "With the media module, the installer asks where you watch your videos: on other computers (client/server), on this one"
+  echo "(stand-alone workstation), or both. It also asks which user and group own your media files, and creates them if they"
+  echo "don't exist. Unless it's a stand-alone workstation, it installs Samba if you don't have it yet, and offers to share your"
+  echo "videos with your Windows workstations, so that they can play the playlists findvideo makes. If you do have Samba, we"
+  echo "don't touch it. With -a, you get client/server with you as the owner (or whatever you chose before), and Samba is"
+  echo "skipped, because a share needs a password."
   echo
   echo "Should I install the media module?"
   echo "The core libraries and the standard utilities are always installed. The media module is optional: the installer asks whether you want it."
@@ -291,8 +292,12 @@ InstallMediaConfig() {
     echo "# findvideo searches the media repository (true) or the current directory (false)"
     echo "export DRB_MEDIA_REPOSEARCH=true"
     echo
-    echo "# Where you watch your videos: server = on other computers, over the network; workstation = on this computer"
+    echo "# Where you watch your videos: server = on other computers, over the network; workstation = on this"
+    echo "# computer; both. findvideo makes the playlists to match."
     echo "export DRB_MEDIA_SETUP=server"
+    echo
+    echo "# What findvideo (v) plays videos with on this computer. xdg-open = the default player of your desktop"
+    echo "export DRB_MEDIA_PLAYER=xdg-open"
     echo
     echo "# The owner and group that process-media and setperms give media files"
     echo "#export DRB_MEDIA_USER=$(whoami)"
@@ -450,24 +455,26 @@ AskName() {
 }
 
 # Asks where the videos are played, and saves the answer in media-scripts.conf as DRB_MEDIA_SETUP: server (on other
-# computers) or workstation (on this one). The default is the saved answer, else server. install-dev.sh uses this too.
+# computers), workstation (on this one) or both. The default is the saved answer, else server. install-dev.sh uses this too.
 AskMediaSetup() {
   local conf="${DRB_DATA%/}/media-scripts.conf" setup choice=''
   setup="$(GetMediaConfigValue DRB_MEDIA_SETUP)"
-  [[ "$setup" == workstation ]] || setup="server"
+  case "$setup" in workstation | both) ;; *) setup="server" ;; esac
 
   if [[ "$auto" != "yes" ]]; then
     echo
     echo "Where do you watch your videos?"
     echo "  1) Client/server: they're on this computer, and you watch them on other ones over the network"
     echo "  2) Stand-alone workstation: right here"
+    echo "  3) Both: sometimes here, sometimes on another one"
     while true; do
-      read -n1 -p "Pick one [$([[ "$setup" == server ]] && echo 1 || echo 2)]: " choice || choice=''; echo
+      read -n1 -p "Pick one [$(case "$setup" in server) echo 1 ;; workstation) echo 2 ;; *) echo 3 ;; esac)]: " choice || choice=''; echo
       case "$choice" in
         '') ;;
         1)  setup="server" ;;
         2)  setup="workstation" ;;
-        *)  echo "It's 1 or 2. You can do this."; continue ;;
+        3)  setup="both" ;;
+        *)  echo "It's 1, 2 or 3. You can do this."; continue ;;
       esac
       break
     done

@@ -896,6 +896,76 @@ namespace DrMedia.FindVideo.Tests
         }
 
         [Fact]
+        public void L_Workstation_UsesLocalPaths()
+        {
+            CreateFiles();
+            _environment["DRB_MEDIA_SETUP"] = "workstation";
+            Type("l", "q");
+            Run("-d=" + Root, "matrix");
+            string text = File.ReadAllText(Path.Combine(_dir, "playlists", "matrix.m3u8"));
+            Assert.StartsWith("#EXTM3U\n" + Root + "/", text, StringComparison.Ordinal);
+            Assert.EndsWith(Root + "/other/matrix 3.mp4\n", text, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void L_Both_MakesTwoPlaylists()
+        {
+            CreateFiles();
+            _environment["DRB_MEDIA_SETUP"] = "both";
+            _environment["DRB_MEDIA_MAP"] = Root + "=https://myserver/videos";
+            Type("l", "q");
+            Run("-d=" + Root, "matrix");
+            Assert.EndsWith(Root + "/other/matrix 3.mp4\n", File.ReadAllText(Path.Combine(_dir, "playlists", "matrix.local.m3u8")), StringComparison.Ordinal);
+            Assert.EndsWith("https://myserver/videos/other/matrix 3.mp4\r\n", File.ReadAllText(Path.Combine(_dir, "playlists", "matrix.m3u8")), StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void L_Workstation_WithAMapping_IsForAnotherComputer()
+        {
+            CreateFiles();
+            _environment["DRB_MEDIA_SETUP"] = "workstation";
+            Type("l x " + Root + "=https://myserver/videos", "q");
+            Run("-d=" + Root, "matrix");
+            Assert.Contains("https://myserver/videos/", File.ReadAllText(Path.Combine(_dir, "playlists", "x.m3u8")), StringComparison.Ordinal);
+        }
+
+        [Theory]
+        [InlineData("v", "findvideo.m3u8")]
+        [InlineData("v 0", ".mp4")]
+        public void V_StartsThePlayer(string command, string played)
+        {
+            CreateFiles();
+            string player = Path.Combine(_dir, "player");
+            File.WriteAllText(player, "#!/bin/bash\necho \"$@\" > \"$0.tmp\"; mv \"$0.tmp\" \"$0.log\"\n");
+            File.SetUnixFileMode(player, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            _environment["DISPLAY"] = ":9";
+            _environment["XDG_RUNTIME_DIR"] = _dir;
+            _environment["DRB_MEDIA_PLAYER"] = player + " --fs";
+            Type(command, "q");
+            Run("-d=" + Root, "matrix");
+            for (int i = 0; i < 50 && !File.Exists(player + ".log"); i++)
+                System.Threading.Thread.Sleep(100);
+            string log = File.ReadAllText(player + ".log").Trim();
+            Assert.StartsWith("--fs /", log, StringComparison.Ordinal);
+            Assert.EndsWith(played, log, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void V_NeedsAScreenAndAPlayer()
+        {
+            CreateFiles();
+            Type("v", "q");
+            Run("-d=" + Root, "matrix");
+            Assert.Contains("There's no screen here", _err.ToString(), StringComparison.Ordinal);
+
+            _environment["DISPLAY"] = ":9";
+            _environment["DRB_MEDIA_PLAYER"] = "no-such-player";
+            Type("v", "q");
+            Run("-d=" + Root, "matrix");
+            Assert.Contains("no-such-player is not installed", _err.ToString(), StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void L_BadMapping_IsAnError()
         {
             CreateFiles();

@@ -127,6 +127,97 @@ GetWinPath() {
   return 1
 }
 
+# Works out the file name of the new playlist from PLAYLIST_FILE and PLAYLIST_TITLE, asks before it overwrites one, and
+# creates the folder. For internal use only.
+# + $1 = The name of the variable to fill
+# - return = 0 = OK; 2 = The user wants to keep the old playlist
+_GetPlaylistFile() {
+  local -n _outFile="$1"
+  local _title="${PLAYLIST_TITLE:-playlist}"
+  local -r ext='m3u8'
+  local -r defaultPath="$HOME/Videos/Playlists"
+  if [ -z "$PLAYLIST_FILE" ]; then
+    _outFile="$defaultPath/$_title.$ext"
+  elif [[ "$PLAYLIST_FILE" == *.$ext ]]; then
+    [[ "$PLAYLIST_FILE" == */* ]] \
+      && _outFile="$PLAYLIST_FILE" \
+      || _outFile="$defaultPath/$PLAYLIST_FILE"
+  else
+    _outFile="$PLAYLIST_FILE/$_title.$ext"
+  fi
+
+  LogVerbose -l "Attempting to write: $_outFile"
+
+  # Don't silently overwrite older playlist file
+  if [[ -e "$_outFile" ]]; then
+    Log -ln "$_outFile exists! Overwrite [y/N]? "
+    local overwrite
+    read -n1 overwrite; echo
+    [[ ${overwrite,,} == y ]] || return 2
+  fi
+
+  # Sanitize $_outFile
+  local outDir="$(dirname "$_outFile")"
+  [[ ! -d "$outDir" ]] && mkdir -p "$outDir"
+  return 0
+}
+
+# Writes a playlist for the players on this computer: the files as they are, without any mapping.
+# + $1 = The playlist file
+# + $2... = The media files
+_WriteLocalPlaylist() {
+  local _file="$1"; shift
+  { printf '%s\n' '#EXTM3U' "$@" > "$_file"; } 2>/dev/null
+}
+
+# Creates a playlist for this computer (VLC, mpv and so on). It needs no drive mapping and no Samba.
+# PLAYLIST_TITLE and PLAYLIST_FILE work as for CreatePlaylist.
+# + $1 = Name of an array containing media file names defined in parent scope.
+# - return = 0 = Created (PLAYLIST_FILE is its name); 1 = It can't be written; 2 = The user wants to keep the old playlist;
+#            99 = No array name given
+CreateLocalPlaylist() {
+  [ -z "$1" ] && return 99
+  local -n _localFiles="$1"
+  local _localOut
+  _GetPlaylistFile _localOut || return
+
+  if ! _WriteLocalPlaylist "$_localOut" "${_localFiles[@]}"; then
+    LogError -l "Playlist creation failed: $_localOut can't be written."
+    return 1
+  fi
+  PLAYLIST_FILE="$_localOut"
+}
+
+# Plays media files on this computer with DRB_MEDIA_PLAYER, and doesn't wait for the player. More than one file plays as a
+# (temporary) playlist.
+# + $@ = The media files
+# - return = 0 = The player was started; 1 = There's no screen, no player or no place for the playlist; 99 = No files given
+WatchMedia() {
+  (( $# )) || return 99
+  if [[ -z "$DISPLAY" && -z "$WAYLAND_DISPLAY" ]]; then
+    LogError "There's no screen here to watch anything on. If you're connected with SSH, make a playlist (l) and play that on your own computer."
+    return 1
+  fi
+
+  local -a player
+  IFS=$' \t' read -ra player <<< "$(ConfigGet_MEDIA_PLAYER)"
+  if ! command -v "${player[0]}" >/dev/null; then
+    LogError -l "The media player ${player[0]} is not installed. Choose another one with: drbashctl media DRB_MEDIA_PLAYER COMMAND"
+    return 1
+  fi
+
+  local media="$1" dir="$XDG_RUNTIME_DIR"
+  if (( $# > 1 )); then
+    [[ -d "$dir" && -w "$dir" ]] || dir="$(mktemp -d)" || return 1
+    media="$dir/findvideo.m3u8"
+    _WriteLocalPlaylist "$media" "$@" || { LogError -l "$media can't be written."; return 1; }
+  fi
+
+  # Its own session, so that it stays open after findvideo, and keeps its messages off the prompt
+  LogVerbose -l "Starting: ${player[*]} $media"
+  Run -u setsid -f "${player[@]}" "$media" </dev/null >/dev/null 2>&1
+}
+
 # Creates a Windows Media Player-compatible playlist file
 # + $1 = Name of an array containing media file namnes defined in parent scope.
 # + $2 = (optional) Name of an assoc array containing mapping of local paths to mapped drive letters on Windows clients
@@ -164,31 +255,8 @@ CreatePlaylist() {
   local title="${PLAYLIST_TITLE:-playlist}"
  
   local -r ext='m3u8'
-  local -r defaultPath="$HOME/Videos/Playlists"
   local outFile
-  if [ -z "$PLAYLIST_FILE" ]; then
-    outFile="$defaultPath/$title.$ext"
-  elif [[ "$PLAYLIST_FILE" == *.$ext ]]; then
-    [[ "$PLAYLIST_FILE" == */* ]] \
-      && outFile="$PLAYLIST_FILE" \
-      || outFile="$defaultPath/$PLAYLIST_FILE"
-  else
-    outFile="$PLAYLIST_FILE/$title.$ext"
-  fi
-
-  LogVerbose -l "Attempting to write: $outFile"
-
-  # Don't silently overwrite older playlist file
-  if [[ -e "$outFile" ]]; then
-    Log -ln "$outFile exists! Overwrite [y/N]? "
-    read -n1 overwrite; echo
-    [[ ${overwrite,,} == y ]] || return 2
-  fi
-
-  # Sanitize $outFile
-  local outDir="$(dirname "$outFile")"
-  [[ ! -d "$outDir" ]] && mkdir -p "$outDir"
-  unset outDir
+  _GetPlaylistFile outFile || return
 
   {
     printf '\xEF\xBB\xBF'    # UTF-8 Byte Order Mark (BOM)

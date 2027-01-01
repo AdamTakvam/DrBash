@@ -232,11 +232,10 @@ namespace DrMedia.FindVideo
                 "  \te #...\tEdit the name of one or more files.\n" +
                 "  \tf PATTERN\tFilter the current results to only those also matching PATTERN.\n" +
                 "  \t\t(It's the same behavior as if you had specified an additional term in the original query.)\n" +
-                "  \tl\tCreate a Windows Media Player compatible playlist (.m3u8) from your search results.\n" +
-                "  \t\tThe playlist title will be your search query and it will fail if you have no configured share mapping.\n" +
+                "  \tl\tCreate a playlist (.m3u8) from your search results. The title will be your search query.\n" +
+                "  \t\tDRB_MEDIA_SETUP says who it's for: server = your Windows computers (you need a share mapping), workstation = this computer, both = one playlist for each.\n" +
                 "  \tl TITLE\tCreate a playlist from your search results named TITLE.\n" +
-                "  \t\tPlaylist creation will fail if you haven't already configured at least one drive mapping.\n" +
-                "  \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE using the specified drive mapping.\n" +
+                "  \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE for other computers, using the specified drive mapping.\n" +
                 "  \tl ?\tGet more help using the playlist feature.\n" +
                 "  \tn\tApply file normalization rules (media-fixname) to all files in result set.\n" +
                 "  \tn #...\tApply file normalization rules to the specified files.\n" +
@@ -248,6 +247,9 @@ namespace DrMedia.FindVideo
                 "  \ts PATTERN\tInitiate a new title search using PATTERN.\n" +
                 "  \tu\tToggle between file and URL style output.\n" +
                 "  \tu PATH=DRIVE_LETTER|UNC|URL\tSet a path mapping for this session (equates a path on the server with something you can access from a client) and show URL style output.\n" +
+                "  \tv\tWatch all search results, one after another, right here on this computer.\n" +
+                "  \tv #...\tWatch the specified files.\n" +
+                "  \t\tThey play in your desktop's default player, or the one you set with: drbashctl media DRB_MEDIA_PLAYER COMMAND\n" +
                 "  \tw\tReset permissions for all files in search directory");
             _log.Log();
             _log.LogHeader("Parameter Types:");
@@ -521,6 +523,7 @@ namespace DrMedia.FindVideo
                 case "r":
                 case "s":
                 case "u":
+                case "v":
                 case "w":
                 case "x":
                     DoCommand(action, indices);
@@ -552,7 +555,7 @@ namespace DrMedia.FindVideo
 
             var indices = new List<string>();
             var filenames = new List<string>();
-            if (action == "e" || action == "n" || action == "o" || action == "p" || action == "d")
+            if (action == "e" || action == "n" || action == "o" || action == "p" || action == "d" || action == "v")
             {
                 // Convenience mode: no indices means all of them.
                 if (args.Count == 0)
@@ -647,6 +650,12 @@ namespace DrMedia.FindVideo
                     break;
                 case "u":   // Get URLs
                     DoUrlCommand(args);
+                    break;
+                case "v":   // Watch
+                    if (filenames.Count > 0)
+                        _playlist.WatchMedia(filenames, _media.Player);
+                    else
+                        _log.LogError("There's nothing to watch");
                     break;
                 case "w":
                     ResetFilePerms(null);
@@ -1085,6 +1094,19 @@ namespace DrMedia.FindVideo
             }
 
             _playlist.PlaylistTitle = title;
+
+            // A mapping on the command line means that the playlist is for another computer
+            bool both = _media.Setup == MediaConfig.SetupBoth;
+            if ((args.Count < 2 || args[1].Length == 0) && _media.Setup != MediaConfig.SetupServer)
+            {
+                // With both, TITLE.m3u8 is the one for the other computers
+                _playlist.PlaylistFile = _media.Playlists + "/" + title + (both ? ".local.m3u8" : ".m3u8");
+                if (_playlist.CreateLocalPlaylist(_videos) == 0)
+                    _log.Log("Playlist created for this computer: " + _playlist.PlaylistFile);
+                if (!both)
+                    return;
+            }
+
             _playlist.PlaylistFile = _media.Playlists + "/" + title + ".m3u8";
             _log.LogVerbose("Playlist Title = " + _playlist.PlaylistTitle);
             _log.LogVerbose("Playlist File = " + _playlist.PlaylistFile);
@@ -1117,6 +1139,10 @@ namespace DrMedia.FindVideo
                     _log.LogVerbose("mapBits=" + string.Join(" ", mapBits));
                     DisplayPromptHelp();
                 }
+            }
+            else if (both && !_playlist.HasShareMap())
+            {
+                _log.Log("No playlist for your other computers, because there's no share mapping. To find out how to make one: l ?");
             }
             else if (_playlist.CreatePlaylist(_videos) == 0)
             {

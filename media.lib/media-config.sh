@@ -34,7 +34,8 @@ declare -rg _MEDIA_STAGING_DEF="$_MEDIA_REPO_DEF/Staging"
 declare -rg _MEDIA_EXTS_DEF='mp4 avi'
 declare -rg _MEDIA_COMPACT_DEF=true
 declare -rg _MEDIA_REPOSEARCH_DEF=true
-declare -rg _MEDIA_SETUP_DEF=server      # server = the videos play on other computers; workstation = on this one
+declare -rg _MEDIA_SETUP_DEF=server      # server = the videos play on other computers; workstation = on this one; both
+declare -rg _MEDIA_PLAYER_DEF=xdg-open   # The default player of the desktop
 declare -rg _MEDIA_PLAYLISTS_DEF='~/Videos/Playlists'
 
 # The user to save new media files under
@@ -120,6 +121,20 @@ ConfigGet_MEDIA_COMPACT() {
 ConfigGet_MEDIA_REPOSEARCH() {
   ConfigEvalBool "${DRB_MEDIA_REPOSEARCH:-$_MEDIA_REPOSEARCH_DEF}" >/dev/null
   return $?
+}
+
+# Where the videos are played: server (on other computers), workstation (on this one) or both. Anything else is server.
+ConfigGet_MEDIA_SETUP() {
+  local -l _setup="$(ConfigGet MEDIA_SETUP)"
+  case "$_setup" in
+    workstation | both) printf '%s' "$_setup" ;;
+    *)                  printf 'server' ;;
+  esac
+}
+
+# The command that plays videos on this computer. It can have parameters (mpv --fs).
+ConfigGet_MEDIA_PLAYER() {
+  ConfigGet MEDIA_PLAYER
 }
 
 # This is the client-side drive mapping for playlist generation.

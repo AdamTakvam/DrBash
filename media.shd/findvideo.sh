@@ -84,11 +84,10 @@ DisplayPromptHelp() {
   \te #...\tEdit the name of one or more files.
   \tf PATTERN\tFilter the current results to only those also matching PATTERN.
   \t\t(It's the same behavior as if you had specified an additional term in the original query.)
-  \tl\tCreate a Windows Media Player compatible playlist (.m3u8) from your search results.
-  \t\tThe playlist title will be your search query and it will fail if you have no configured share mapping.
+  \tl\tCreate a playlist (.m3u8) from your search results. The title will be your search query.
+  \t\tDRB_MEDIA_SETUP says who it's for: server = your Windows computers (you need a share mapping), workstation = this computer, both = one playlist for each.
   \tl TITLE\tCreate a playlist from your search results named TITLE.
-  \t\tPlaylist creation will fail if you haven't already configured at least one drive mapping.
-  \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE using the specified drive mapping.
+  \tl TITLE PATH=DRIVE_LETTER|UNC|URL\tCreate a playlist from your search results named TITLE for other computers, using the specified drive mapping.
   \tl ?\tGet more help using the playlist feature.
   \tn\tApply file normalization rules (media-fixname) to all files in result set.
   \tn #...\tApply file normalization rules to the specified files.
@@ -100,6 +99,9 @@ DisplayPromptHelp() {
   \ts PATTERN\tInitiate a new title search using PATTERN.
   \tu\tToggle between file and URL style output.
   \tu PATH=DRIVE_LETTER|UNC|URL\tSet a path mapping for this session (equates a path on the server with something you can access from a client) and show URL style output.
+  \tv\tWatch all search results, one after another, right here on this computer.
+  \tv #...\tWatch the specified files.
+  \t\tThey play in your desktop's default player, or the one you set with: drbashctl media DRB_MEDIA_PLAYER COMMAND
   \tw\tReset permissions for all files in search directory"
   Log
   LogHeader "Parameter Types:"
@@ -291,7 +293,7 @@ DoCommand() {
   [ -z "$action" ] && return
 
   case "$action" in
-    e | n | o | p | d)
+    e | n | o | p | d | v)
       # Convenience mode
       if [[ 0 == "${#result_indices[@]}" ]]; then
         local -i q=$(( ${#videos[@]} - 1 ))
@@ -384,6 +386,12 @@ DoCommand() {
         Set it for this session with: u PATH=DRIVE_LETTER|UNC|URL
         Or with the command: drbashctl media DRB_MEDIA_MAP PATH=DRIVE_LETTER|UNC|URL"
       fi ;;
+    v)              # Watch
+      if (( ${#filenames[@]} )); then
+        WatchMedia "${filenames[@]}"
+      else
+        LogError "There's nothing to watch"
+      fi ;;
     w)
       ResetFilePerms ;;
     x)
@@ -416,7 +424,7 @@ ShowMenu() {
   LogDebug "indices[] = $(SerializeArray -d=, -dS indices)"
 
   case "$action" in
-    a | d | e | f | l | n | o | p | r | s | u | w | x)
+    a | d | e | f | l | n | o | p | r | s | u | v | w | x)
       DoCommand "$action" "${indices[@]}" ;;
     q)
       LogVerbose "--- Quitting ---"
@@ -799,6 +807,16 @@ DoPlaylistCommand() {
     return 2
   fi
 
+  # A mapping on the command line means that the playlist is for another computer
+  local setup="$(ConfigGet_MEDIA_SETUP)"
+  if [[ -z "$2" && "$setup" != server ]]; then
+    # With both, TITLE.m3u8 is the one for the other computers
+    [[ "$setup" == both ]] && PLAYLIST_FILE="$(ConfigGet_MEDIA_PLAYLISTS)/$PLAYLIST_TITLE.local.m3u8" \
+                           || PLAYLIST_FILE="$(ConfigGet_MEDIA_PLAYLISTS)/$PLAYLIST_TITLE.m3u8"
+    CreateLocalPlaylist 'videos' && Log -l "Playlist created for this computer: $PLAYLIST_FILE"
+    [[ "$setup" == both ]] || return 0
+  fi
+
   PLAYLIST_FILE="$(ConfigGet_MEDIA_PLAYLISTS)/$PLAYLIST_TITLE.m3u8"
 
   LogVerbose "Playlist Title = $PLAYLIST_TITLE"
@@ -835,6 +853,11 @@ DoPlaylistCommand() {
     fi
   else
     # Attempt to create playlist using drive mapping config in Samba
+    local -A sambaMap
+    if [[ -z "$2" && "$setup" == both ]] && ! _GetShareMap sambaMap >/dev/null; then
+      Log "No playlist for your other computers, because there's no share mapping. To find out how to make one: l ?"
+      return 0
+    fi
     CreatePlaylist 'videos' && Log -l "Playlist created: $PLAYLIST_WINFILE" 
   fi
 }

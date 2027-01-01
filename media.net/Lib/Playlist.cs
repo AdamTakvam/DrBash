@@ -163,6 +163,12 @@ namespace DrMedia.Lib
             return pathMap.Count == 0 ? 1 : 0;
         }
 
+        /// <summary>Tells if the Samba configuration has a mapping, without writing anything.</summary>
+        public bool HasShareMap()
+        {
+            return File.Exists(SambaConfigFile) && File.ReadLines(SambaConfigFile).Any(line => DriveLetterLine.IsMatch(line));
+        }
+
         /// <summary>Tells if a client root is a URL (https://server/videos), not a drive letter or a UNC path. Bash: IsUrlRoot.</summary>
         /// <param name="root">The client root.</param>
         public static bool IsUrlRoot(string? root)
@@ -274,25 +280,9 @@ namespace DrMedia.Lib
                 _log.LogVerbose(map.Key + " → " + map.Value);
 
             string title = string.IsNullOrEmpty(PlaylistTitle) ? "playlist" : PlaylistTitle;
-            string defaultPath = (_config.Variable("HOME") ?? string.Empty) + "/Videos/Playlists";
             string outFile;
-            if (string.IsNullOrEmpty(PlaylistFile))
-                outFile = defaultPath + "/" + title + "." + Ext;
-            else if (PlaylistFile.EndsWith("." + Ext, StringComparison.Ordinal))
-                outFile = PlaylistFile.Contains('/', StringComparison.Ordinal) ? PlaylistFile : defaultPath + "/" + PlaylistFile;
-            else
-                outFile = PlaylistFile + "/" + title + "." + Ext;
-
-            _log.LogVerbose("Attempting to write: " + outFile);
-
-            // Don't silently overwrite an older playlist file
-            if (File.Exists(outFile) || Directory.Exists(outFile))
-            {
-                string overwrite = _input.ReadChar(outFile + " exists! Overwrite [y/N]? ");
-                _log.Log();
-                if (!string.Equals(overwrite, "y", StringComparison.OrdinalIgnoreCase))
-                    return 2;
-            }
+            if (!GetPlaylistFile(title, out outFile))
+                return 2;
 
             var playlist = new StringBuilder();
             playlist.Append("#EXTM3U\r\n");
@@ -320,17 +310,119 @@ namespace DrMedia.Lib
                 return 1;
             }
 
+            if (!WritePlaylist(outFile, playlist.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)))
+                return 1;
+
+            PlaylistFile = outFile;
+            string winFile;
+            PlaylistWinFile = GetWinPath(shareMap, outFile, out winFile) == 0 ? winFile : outFile;
+            return 0;
+        }
+
+        /// <summary>
+        /// Creates a playlist for this computer (VLC, mpv and so on): the files as they are, UTF-8 without a byte order mark. It
+        /// needs no mapping and no Samba. Sets <see cref="PlaylistFile"/>. Bash: CreateLocalPlaylist.
+        /// </summary>
+        /// <param name="files">The media files.</param>
+        /// <returns>0 if the playlist is created; 1 if it cannot be written; 2 if the user does not overwrite the playlist;
+        /// 99 if no files are given.</returns>
+        public int CreateLocalPlaylist(IReadOnlyList<string>? files)
+        {
+            if (files == null)
+                return 99;
+            string outFile;
+            if (!GetPlaylistFile(string.IsNullOrEmpty(PlaylistTitle) ? "playlist" : PlaylistTitle, out outFile))
+                return 2;
+            if (!WritePlaylist(outFile, LocalPlaylist(files), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+                return 1;
+            PlaylistFile = outFile;
+            return 0;
+        }
+
+        /// <summary>
+        /// Plays media files on this computer, and does not wait for the player. More than one file plays as a (temporary)
+        /// playlist. Bash: WatchMedia.
+        /// </summary>
+        /// <param name="files">The media files.</param>
+        /// <param name="player">The command of the player. It can have parameters.</param>
+        /// <returns>0 if the player is started; 1 if there is no screen, no player, or no place for the playlist; 99 if no files are given.</returns>
+        public int WatchMedia(IReadOnlyList<string>? files, string player)
+        {
+            if (files == null || files.Count == 0)
+                return 99;
+            if (string.IsNullOrEmpty(_config.Variable("DISPLAY")) && string.IsNullOrEmpty(_config.Variable("WAYLAND_DISPLAY")))
+            {
+                _log.LogError("There's no screen here to watch anything on. If you're connected with SSH, make a playlist (l) and play that on your own computer.");
+                return 1;
+            }
+
+            string[] command = (player ?? string.Empty).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (command.Length == 0 || !_runner.CanRun(command[0]))
+            {
+                _log.LogError("The media player " + (command.Length == 0 ? string.Empty : command[0]) +
+                    " is not installed. Choose another one with: drbashctl media DRB_MEDIA_PLAYER COMMAND");
+                return 1;
+            }
+
+            string media = files[0];
+            if (files.Count > 1)
+            {
+                string dir = _config.Variable("XDG_RUNTIME_DIR") ?? string.Empty;
+                if (!Directory.Exists(dir))
+                    dir = Directory.CreateTempSubdirectory("findvideo").FullName;
+                media = Path.Combine(dir, "findvideo." + Ext);
+                if (!WritePlaylist(media, LocalPlaylist(files), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+                    return 1;
+            }
+
+            // Its own session, so that it stays open after the program, and keeps its messages off the prompt
+            _log.LogVerbose("Starting: " + string.Join(" ", command) + " " + media);
+            string line = "setsid -f " + string.Join(" ", command.Append(media).Select(ShellSyntax.Quote)) + " </dev/null >/dev/null 2>&1";
+            return _runner.RunLine(RunMode.User, line) == 0 ? 0 : 1;
+        }
+
+        private static string LocalPlaylist(IEnumerable<string> files)
+        {
+            return "#EXTM3U\n" + string.Concat(files.Select(file => file + "\n"));
+        }
+
+        // The file name of the new playlist. Asks before it overwrites one: false if the user says no. Bash: _GetPlaylistFile.
+        private bool GetPlaylistFile(string title, out string outFile)
+        {
+            string defaultPath = (_config.Variable("HOME") ?? string.Empty) + "/Videos/Playlists";
+            if (string.IsNullOrEmpty(PlaylistFile))
+                outFile = defaultPath + "/" + title + "." + Ext;
+            else if (PlaylistFile.EndsWith("." + Ext, StringComparison.Ordinal))
+                outFile = PlaylistFile.Contains('/', StringComparison.Ordinal) ? PlaylistFile : defaultPath + "/" + PlaylistFile;
+            else
+                outFile = PlaylistFile + "/" + title + "." + Ext;
+
+            _log.LogVerbose("Attempting to write: " + outFile);
+
+            // Don't silently overwrite an older playlist file
+            if (File.Exists(outFile) || Directory.Exists(outFile))
+            {
+                string overwrite = _input.ReadChar(outFile + " exists! Overwrite [y/N]? ");
+                _log.Log();
+                if (!string.Equals(overwrite, "y", StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            return true;
+        }
+
+        private bool WritePlaylist(string outFile, string text, Encoding encoding)
+        {
             try
             {
                 string? outDir = Path.GetDirectoryName(outFile);
                 if (!string.IsNullOrEmpty(outDir))
                     Directory.CreateDirectory(outDir);
-                File.WriteAllText(outFile, playlist.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                File.WriteAllText(outFile, text, encoding);
             }
             catch (UnauthorizedAccessException)
             {
                 _log.LogError("Playlist creation failed: You don't have write permission to the playlist directory.");
-                return 1;
+                return false;
             }
             catch (IOException)
             {
@@ -346,13 +438,9 @@ namespace DrMedia.Lib
                 catch (UnauthorizedAccessException)
                 {
                 }
-                return 1;
+                return false;
             }
-
-            PlaylistFile = outFile;
-            string winFile;
-            PlaylistWinFile = GetWinPath(shareMap, outFile, out winFile) == 0 ? winFile : outFile;
-            return 0;
+            return true;
         }
 
         // Bash: tabs 4. It changes the tab stops of the terminal, so it runs only if the output is a terminal.
